@@ -1,4 +1,4 @@
-{% extends "admin_base.html" %}
+{% extends "admin/admin.html" %}
 {% block title %}MySQL Dashboard{% endblock %}
 
 {% block content %}
@@ -6,7 +6,7 @@
 <p>Total users: {{ total_users }}</p>
 <p>✅ Approved: {{ approved_count }} | ⏳ Pending: {{ pending_count }}</p>
 
-<p><a href="{{ url_for('main.export_users') }}">📤 Download CSV</a></p>
+<p><a href="{{ url_for('admin_api.admin_list_users') }}">📤 Download CSV</a></p>
 
 <table border="1" cellpadding="6">
   <thead>
@@ -30,7 +30,7 @@
     {% if user.is_approved %}
       ✅ Approved
     {% else %}
-      <form method="POST" action="{{ url_for('main.approve_user', user_id=user.id) }}">
+      <form method="POST" action="{{ url_for('admin.approval_queue', user_id=user.id) }}">
         <button type="submit">✅ Approve</button>
       </form>
     {% endif %}
