@@ -17,6 +17,15 @@ def test_fallback_sentinels(monkeypatch, caplog):
       - returns structured fallback payloads
     """
     monkeypatch.setenv("FLASK_ENV", "production")
+    monkeypatch.setenv("ENV_NAME", "production")
+    monkeypatch.setenv("SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:")
+    monkeypatch.setenv("SECRET_KEY", "a" * 64)
+    monkeypatch.setenv("JWT_SECRET_KEY", "b" * 64)
+    monkeypatch.setenv("PLAID_CLIENT_ID", "test_client_id")
+    monkeypatch.setenv("PLAID_SECRET", "test_secret")
+    monkeypatch.setenv("PLAID_ENCRYPTION_KEY", "Alue-BL-BhoHRBsHOIh7Z-IlKcSZ12nmXuQyYSH0skQ=")
+    monkeypatch.setenv("PII_ENCRYPTION_KEY", "Alue-BL-BhoHRBsHOIh7Z-IlKcSZ12nmXuQyYSH0skQ=")
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     caplog.set_level(logging.ERROR)
 
     import app as app_module
