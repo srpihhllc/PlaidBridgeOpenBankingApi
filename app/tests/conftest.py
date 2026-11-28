@@ -26,6 +26,9 @@ from unittest.mock import patch
 # -----------------------------------------------------------------------------
 
 os.environ["FLASK_ENV"] = "testing"
+os.environ["REDIS_URL"] = "redis://localhost:6379/0"
+os.environ["REDIS_STORAGE_URI"] = "memory://"
+os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
 
 import pytest
 from cryptography.fernet import Fernet
@@ -33,6 +36,103 @@ from flask import jsonify as _jsonify
 from flask import request as _request
 from werkzeug.security import generate_password_hash
 
+
+import time as _time
+
+class _DummyRedis:
+    def __init__(self):
+        self._d = {}
+        self._exp = {}
+    def _purge(self, k):
+        exp = self._exp.get(k)
+        if exp is not None and _time.monotonic() >= exp:
+            self._d.pop(k, None)
+            self._exp.pop(k, None)
+    def ping(self): return True
+    def get(self, k):
+        self._purge(k)
+        return self._d.get(k)
+    def set(self, k, v, *a, **kw):
+        ex = kw.get("ex")
+        self._d[k] = v
+        if ex is not None: self._exp[k] = _time.monotonic() + float(ex)
+        else: self._exp.pop(k, None)
+        return True
+    def setex(self, k, t, v):
+        self._d[k] = v
+        self._exp[k] = _time.monotonic() + float(t)
+        return True
+    def delete(self, *ks):
+        return sum(1 for k in ks if (self._exp.pop(k, None), self._d.pop(k, None))[1] is not None)
+    def exists(self, k):
+        self._purge(k)
+        return int(k in self._d)
+    def expire(self, k, t):
+        self._purge(k)
+        if k in self._d:
+            self._exp[k] = _time.monotonic() + float(t)
+            return True
+        return False
+    def ttl(self, k):
+        self._purge(k)
+        if k not in self._d: return -2
+        if k not in self._exp: return -1
+        return max(0, int(self._exp[k] - _time.monotonic()))
+    def incr(self, k, amount=1):
+        self._purge(k)
+        self._d[k] = int(self._d.get(k, 0)) + amount
+        return self._d[k]
+    def lpush(self, k, *vals):
+        self._purge(k)
+        lst = self._d.setdefault(k, [])
+        for v in vals: lst.insert(0, v)
+        return len(lst)
+    def rpush(self, k, *vals):
+        self._purge(k)
+        lst = self._d.setdefault(k, [])
+        lst.extend(vals)
+        return len(lst)
+    def lrange(self, k, start, end):
+        self._purge(k)
+        lst = self._d.get(k, [])
+        n = len(lst)
+        if start < 0: start = max(0, n + start)
+        if end < 0: end = n + end
+        return list(lst[start:end + 1]) if end >= start else []
+    def ltrim(self, k, start, end):
+        self._purge(k)
+        if k in self._d: self._d[k] = self.lrange(k, start, end)
+        return True
+    def llen(self, k):
+        self._purge(k)
+        return len(self._d.get(k, []))
+    def lpop(self, k):
+        self._purge(k)
+        lst = self._d.get(k, [])
+        return lst.pop(0) if lst else None
+    def rpop(self, k):
+        self._purge(k)
+        lst = self._d.get(k, [])
+        return lst.pop() if lst else None
+    def keys(self, pattern="*"):
+        for k in list(self._d.keys()): self._purge(k)
+        return list(self._d.keys())
+    def scan_iter(self, match=None): return iter(self.keys())
+    def pipeline(self): return self
+    def execute(self): return []
+
+try:
+    import fakeredis as _fakeredis
+    _TEST_REDIS = _fakeredis.FakeStrictRedis(decode_responses=True)
+except Exception:
+    _TEST_REDIS = _DummyRedis()
+
+import app.utils.redis_utils as _ru
+_ru.get_redis_client = lambda *a, **kw: _TEST_REDIS
+
+import dotenv as _dotenv
+_orig_load_dotenv = _dotenv.load_dotenv
+_dotenv.load_dotenv = lambda *a, **kw: _orig_load_dotenv(*a, **{**kw, "override": False})
 from app import create_app
 from app.extensions import db as _db
 from app.extensions import init_extensions
@@ -57,6 +157,10 @@ pytest_plugins = [
 
 @pytest.fixture(autouse=True)
 def set_plaid_encryption_key(monkeypatch):
+    os.environ["PII_ENCRYPTION_KEY"] = "fYFg7ON9uWJ9-rYljB1JShmB9AQWLhrVeqM1z5Nu5HY="
+    os.environ["PLAID_ENCRYPTION_KEY"] = "fYFg7ON9uWJ9-rYljB1JShmB9AQWLhrVeqM1z5Nu5HY="
+    os.environ["REDIS_STORAGE_URI"] = "memory://"
+    os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
     """Automatically supply a valid Fernet key for Plaid token encryption tests."""
     fake_key = Fernet.generate_key().decode()
     monkeypatch.setenv("PLAID_ENCRYPTION_KEY", fake_key)
@@ -85,6 +189,7 @@ def app():
     # Defensive: ensure testing flags are set
     application.config["WTF_CSRF_ENABLED"] = False
     application.config["TESTING"] = True
+    application.redis_client = _TEST_REDIS
 
     # Initialize extensions (ensure extensions like JWT, mail, limiter, etc. are ready)
     try:
