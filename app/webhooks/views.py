@@ -1,30 +1,36 @@
 # =============================================================================
 # FILE: app/webhooks/views.py
-# DESCRIPTION: Production endpoint handlers for ACH, Plaid, and Reconcile webhooks.
-#              Enforces cross-tenant data isolation and cryptographic signatures.
+# DESCRIPTION: Production endpoint handlers for ACH, Plaid, Reconcile, and
+#              Treasury Prime webhooks. Enforces tenant isolation & auth.
 # =============================================================================
-# app/webhooks/views.py
 
+import base64
 import hashlib
 import hmac
 import json
 import logging
+import os
 import time
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-import jwt
-import requests
-from flask import Blueprint, current_app, jsonify, request
-from sqlalchemy.exc import SQLAlchemyError
-
 from app import db
+from app.extensions import csrf
 from app.models.borrower_card import BorrowerCard
 from app.models.vault_transaction import VaultTransaction
+
+from flask import Blueprint, current_app, jsonify, request
+
+import jwt
+
+import requests
+
+from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 
 webhooks = Blueprint("webhooks", __name__)
+csrf.exempt(webhooks)
 
 
 def _json_object(raw_body: bytes) -> dict[str, Any] | None:
@@ -54,6 +60,35 @@ def _verify_hmac_signature(
     return hmac.compare_digest(expected, supplied)
 
 
+def _verify_treasury_prime_auth(raw_body: bytes) -> bool:
+    """Verify Treasury Prime webhook via Basic Auth or HMAC signature."""
+    hmac_secret = current_app.config.get(
+        "TREASURY_PRIME_WEBHOOK_SECRET"
+    ) or os.getenv("TREASURY_PRIME_WEBHOOK_SECRET")
+    sig_header = request.headers.get("X-TreasuryPrime-Signature")
+    if hmac_secret and sig_header:
+        return _verify_hmac_signature(hmac_secret, sig_header, raw_body)
+
+    expected_user = current_app.config.get(
+        "TREASURY_PRIME_WEBHOOK_USERNAME"
+    ) or os.getenv("TREASURY_PRIME_WEBHOOK_USERNAME")
+    expected_pass = current_app.config.get(
+        "TREASURY_PRIME_WEBHOOK_PASSWORD"
+    ) or os.getenv("TREASURY_PRIME_WEBHOOK_PASSWORD")
+    auth_header = request.headers.get("Authorization", "")
+    if expected_user and expected_pass and auth_header.startswith("Basic "):
+        try:
+            decoded = base64.b64decode(auth_header[6:].strip()).decode("utf-8")
+            user, passwd = decoded.split(":", 1)
+            return hmac.compare_digest(
+                user, expected_user
+            ) and hmac.compare_digest(passwd, expected_pass)
+        except Exception:
+            return False
+
+    return False
+
+
 def _verify_plaid_signature(raw_body: bytes) -> bool:
     """Verify Plaid's JWT signature, freshness, and raw-body hash."""
     token = request.headers.get("Plaid-Verification")
@@ -61,7 +96,16 @@ def _verify_plaid_signature(raw_body: bytes) -> bool:
     secret = current_app.config.get("PLAID_SECRET")
     api_base = current_app.config.get("PLAID_API_BASE_URL")
 
-    if not all((token, client_id, secret, api_base)):
+    if not (
+        isinstance(token, str)
+        and token
+        and isinstance(client_id, str)
+        and client_id
+        and isinstance(secret, str)
+        and secret
+        and isinstance(api_base, str)
+        and api_base
+    ):
         logger.error("Plaid webhook verification is missing configuration")
         return False
 
@@ -120,6 +164,69 @@ def _verify_plaid_signature(raw_body: bytes) -> bool:
         return False
 
 
+@webhooks.route("/treasury-prime", methods=["POST"])
+def treasury_prime_webhook():
+    raw_body = request.get_data(cache=False)
+
+    if not _verify_treasury_prime_auth(raw_body):
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_TP_INVALID_AUTH",
+                }
+            ),
+            401,
+        )
+
+    payload = _json_object(raw_body)
+    if payload is None:
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
+
+    event_type = payload.get("event") or payload.get("type") or "unknown"
+    resource_id = payload.get("id") or payload.get("resource_id")
+
+    handler = current_app.extensions.get("treasury_prime_webhook_handler")
+    if callable(handler):
+        try:
+            handler(payload)
+        except Exception:
+            logger.exception("Failed to dispatch Treasury Prime webhook")
+            return (
+                jsonify(
+                    {
+                        "status": "error",
+                        "code": "E_WEBHOOK_TP_DISPATCH_FAILED",
+                    }
+                ),
+                503,
+            )
+
+    logger.info(
+        "Treasury Prime webhook received: event=%s resource_id=%s",
+        event_type,
+        resource_id,
+    )
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "event": event_type,
+                "resource_id": resource_id,
+            }
+        ),
+        200,
+    )
+
+
 @webhooks.route("/ach", methods=["POST"])
 def ach_webhook():
     raw_body = request.get_data(cache=False)
@@ -129,50 +236,80 @@ def ach_webhook():
         request.headers.get("X-ACH-Signature"),
         raw_body,
     ):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_ACH_INVALID_SIGNATURE",
-        }), 401
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_ACH_INVALID_SIGNATURE",
+                }
+            ),
+            401,
+        )
 
     payload = _json_object(raw_body)
     if payload is None:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     borrower_id = payload.get("borrower_id")
     card_id = payload.get("card_id")
     raw_amount = payload.get("amount")
 
     if not borrower_id or not card_id or raw_amount is None:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     if isinstance(raw_amount, bool):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     try:
         amount = Decimal(str(raw_amount))
         if not amount.is_finite():
             raise InvalidOperation
     except (InvalidOperation, ValueError):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     card = db.session.get(BorrowerCard, card_id)
     if not card or str(card.user_id) != str(borrower_id):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_TENANT_VIOLATION",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_TENANT_VIOLATION",
+                }
+            ),
+            400,
+        )
 
     try:
         txn = VaultTransaction(
@@ -187,10 +324,15 @@ def ach_webhook():
     except SQLAlchemyError:
         db.session.rollback()
         logger.exception("Failed to persist ACH webhook transaction")
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_PERSISTENCE_FAILED",
-        }), 500
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_PERSISTENCE_FAILED",
+                }
+            ),
+            500,
+        )
 
     return jsonify({"status": "ok", "detail": "recorded"}), 200
 
@@ -200,37 +342,54 @@ def plaid_webhook():
     raw_body = request.get_data(cache=False)
 
     if not _verify_plaid_signature(raw_body):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_SIGNATURE",
-        }), 401
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_SIGNATURE",
+                }
+            ),
+            401,
+        )
 
     payload = _json_object(raw_body)
     if payload is None:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
-    # Plaid webhooks are event notifications, not borrower/card/amount
-    # transaction records. Dispatch to a configured handler that queues the
-    # appropriate sync or processing task.
     handler = current_app.extensions.get("plaid_webhook_handler")
     if not callable(handler):
         logger.error("Plaid webhook handler is not configured")
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_HANDLER_UNAVAILABLE",
-        }), 503
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_HANDLER_UNAVAILABLE",
+                }
+            ),
+            503,
+        )
 
     try:
         handler(payload)
     except Exception:
         logger.exception("Failed to dispatch Plaid webhook")
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_DISPATCH_FAILED",
-        }), 503
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_DISPATCH_FAILED",
+                }
+            ),
+            503,
+        )
 
     return jsonify({"status": "ok", "detail": "accepted"}), 200
 
@@ -244,38 +403,63 @@ def reconcile_webhook():
         request.headers.get("X-Reconcile-Signature"),
         raw_body,
     ):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_RECONCILE_INVALID_SIGNATURE",
-        }), 401
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_RECONCILE_INVALID_SIGNATURE",
+                }
+            ),
+            401,
+        )
 
     payload = _json_object(raw_body)
     if payload is None:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     txn_id = payload.get("txn_id")
     borrower_id = payload.get("borrower_id")
     if not txn_id or not borrower_id:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_INVALID_PAYLOAD",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_INVALID_PAYLOAD",
+                }
+            ),
+            400,
+        )
 
     txn = db.session.get(VaultTransaction, txn_id)
     if not txn:
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_RECONCILE_NOT_FOUND",
-        }), 404
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_RECONCILE_NOT_FOUND",
+                }
+            ),
+            404,
+        )
 
     if str(txn.borrower_id) != str(borrower_id):
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_TENANT_VIOLATION",
-        }), 403
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_TENANT_VIOLATION",
+                }
+            ),
+            403,
+        )
 
     if txn.reconciled:
         return jsonify({"status": "ok", "detail": "already_complete"}), 200
@@ -286,10 +470,14 @@ def reconcile_webhook():
     except SQLAlchemyError:
         db.session.rollback()
         logger.exception("Failed to reconcile transaction")
-        return jsonify({
-            "status": "error",
-            "code": "E_WEBHOOK_PERSISTENCE_FAILED",
-        }), 500
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "code": "E_WEBHOOK_PERSISTENCE_FAILED",
+                }
+            ),
+            500,
+        )
 
     return jsonify({"status": "ok", "detail": "complete"}), 200
-
