@@ -129,6 +129,8 @@ except Exception:
 
 import app.utils.redis_utils as _ru
 _ru.get_redis_client = lambda *a, **kw: _TEST_REDIS
+import app.utils.telemetry as _telemetry
+_telemetry.get_redis_client = lambda *a, **kw: _TEST_REDIS
 
 import dotenv as _dotenv
 _orig_load_dotenv = _dotenv.load_dotenv

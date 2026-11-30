@@ -1697,6 +1697,14 @@
     "endpoint": "debug.cortex_map"
   },
   {
+    "rule": "/debug/security_sentinel",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "debug.security_sentinel"
+  },
+  {
     "rule": "/debug/self_repair",
     "methods": [
       "GET"
@@ -2310,6 +2318,13 @@
       "POST"
     ],
     "endpoint": "webhooks.reconcile_webhook"
+  },
+  {
+    "rule": "/webhooks/treasury-prime",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "webhooks.treasury_prime_webhook"
   },
   {
     "rule": "/welcome_back",
