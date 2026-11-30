@@ -3,7 +3,6 @@
 # DESCRIPTION: Smoke + contract tests for the webhooks blueprint.
 # =============================================================================
 
-# app/tests/test_webhooks_routes.py
 import base64
 import hashlib
 import hmac
@@ -11,18 +10,24 @@ import json
 import time
 import uuid
 
-import jwt
-import pytest
-import sqlalchemy as sa
-from cryptography.hazmat.primitives.asymmetric import ec
-
 from app import create_app, db
 from app.models.borrower_card import BorrowerCard
 from app.models.user import User
 from app.models.vault_transaction import VaultTransaction
 
+from cryptography.hazmat.primitives.asymmetric import ec
+
+import jwt
+
+import pytest
+
+import sqlalchemy as sa
+
 TEST_ACH_SECRET = "test_ach_webhook_secret_key_12345"
 TEST_RECONCILE_SECRET = "test_reconcile_webhook_secret_key_12345"
+TEST_TP_SECRET = "test_tp_webhook_secret_key_12345"
+TEST_TP_USER = "tp_webhook_user"
+TEST_TP_PASS = "tp_webhook_pass_12345"
 
 
 @pytest.fixture
@@ -31,6 +36,9 @@ def app():
     application.config.update(
         ACH_WEBHOOK_SECRET=TEST_ACH_SECRET,
         RECONCILE_WEBHOOK_SECRET=TEST_RECONCILE_SECRET,
+        TREASURY_PRIME_WEBHOOK_SECRET=TEST_TP_SECRET,
+        TREASURY_PRIME_WEBHOOK_USERNAME=TEST_TP_USER,
+        TREASURY_PRIME_WEBHOOK_PASSWORD=TEST_TP_PASS,
         PLAID_CLIENT_ID="test-plaid-client",
         PLAID_SECRET="test-plaid-secret",
         PLAID_API_BASE_URL="https://sandbox.plaid.com",
@@ -86,12 +94,21 @@ def _hmac_signature(secret: str, body: bytes) -> str:
     return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
+def _basic_auth_header(username: str, password: str) -> str:
+    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+    return f"Basic {token}"
+
+
 def _b64url(value: int) -> str:
-    return base64.urlsafe_b64encode(value.to_bytes(32, "big")).rstrip(b"=").decode()
+    return (
+        base64.urlsafe_b64encode(value.to_bytes(32, "big"))
+        .rstrip(b"=")
+        .decode()
+    )
 
 
 def _plaid_headers(body: bytes, monkeypatch):
-    """Create a real ES256 test JWT and mock Plaid's verification-key response."""
+    """Create an ES256 test JWT and mock Plaid's key response."""
     private_key = ec.generate_private_key(ec.SECP256R1())
     public_numbers = private_key.public_key().public_numbers()
     key_id = "test-key-id"
@@ -130,6 +147,70 @@ def _plaid_headers(body: bytes, monkeypatch):
         headers={"kid": key_id},
     )
     return {"Plaid-Verification": token, "Content-Type": "application/json"}
+
+
+def test_treasury_prime_webhook_basic_auth_success(client, app):
+    payload = {"event": "book.update", "id": "book_11kbznm9104fw9z"}
+    received = []
+    app.extensions["treasury_prime_webhook_handler"] = received.append
+
+    response = client.post(
+        "/webhooks/treasury-prime",
+        data=json.dumps(payload).encode(),
+        headers={
+            "Authorization": _basic_auth_header(TEST_TP_USER, TEST_TP_PASS),
+            "Content-Type": "application/json",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["status"] == "ok"
+    assert body["event"] == "book.update"
+    assert body["resource_id"] == "book_11kbznm9104fw9z"
+    assert received == [payload]
+
+
+def test_treasury_prime_webhook_hmac_success(client):
+    payload = {"event": "ach.update", "id": "ach_11kbznm9104fw9z"}
+    raw = json.dumps(payload).encode()
+
+    response = client.post(
+        "/webhooks/treasury-prime",
+        data=raw,
+        headers={
+            "X-TreasuryPrime-Signature": _hmac_signature(TEST_TP_SECRET, raw),
+            "Content-Type": "application/json",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["event"] == "ach.update"
+
+
+def test_treasury_prime_webhook_rejects_unauthorized(client):
+    response = client.post(
+        "/webhooks/treasury-prime",
+        json={"event": "book.update", "id": "book_123"},
+        headers={"Authorization": _basic_auth_header("wrong", "creds")},
+    )
+
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "E_WEBHOOK_TP_INVALID_AUTH"
+
+
+def test_treasury_prime_webhook_rejects_invalid_payload(client):
+    response = client.post(
+        "/webhooks/treasury-prime",
+        data=b"not-valid-json",
+        headers={
+            "Authorization": _basic_auth_header(TEST_TP_USER, TEST_TP_PASS),
+            "Content-Type": "application/json",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "E_WEBHOOK_INVALID_PAYLOAD"
 
 
 def test_ach_listener_creates_txn_success(client, app):
@@ -182,7 +263,9 @@ def test_ach_listener_rejects_invalid_signature(client):
     assert response.get_json()["code"] == "E_WEBHOOK_ACH_INVALID_SIGNATURE"
 
 
-def test_plaid_listener_verifies_and_dispatches_event(client, app, monkeypatch):
+def test_plaid_listener_verifies_and_dispatches_event(
+    client, app, monkeypatch
+):
     payload = {
         "webhook_type": "TRANSACTIONS",
         "webhook_code": "SYNC_UPDATES_AVAILABLE",
@@ -249,7 +332,9 @@ def test_reconcile_updates_txn_success(client, app):
         "/webhooks/reconcile",
         data=body,
         headers={
-            "X-Reconcile-Signature": _hmac_signature(TEST_RECONCILE_SECRET, body),
+            "X-Reconcile-Signature": _hmac_signature(
+                TEST_RECONCILE_SECRET, body
+            ),
             "Content-Type": "application/json",
         },
     )
@@ -268,11 +353,12 @@ def test_reconcile_returns_not_found_for_missing_txn(client, app):
         "/webhooks/reconcile",
         data=body,
         headers={
-            "X-Reconcile-Signature": _hmac_signature(TEST_RECONCILE_SECRET, body),
+            "X-Reconcile-Signature": _hmac_signature(
+                TEST_RECONCILE_SECRET, body
+            ),
             "Content-Type": "application/json",
         },
     )
 
     assert response.status_code == 404
     assert response.get_json()["code"] == "E_WEBHOOK_RECONCILE_NOT_FOUND"
-
