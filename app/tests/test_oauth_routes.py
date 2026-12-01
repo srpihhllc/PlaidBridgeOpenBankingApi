@@ -3,6 +3,7 @@
 import pytest
 
 from app import create_app
+from app.config import TestingConfig
 
 
 # -- Fake Redis Client --------------------------------------------------------
@@ -36,7 +37,7 @@ def _get_string_keys(app) -> list[str]:
 @pytest.fixture
 def app():
     # Use your testing config that doesn’t require real Redis
-    app = create_app(config_class="TestingConfig")
+    app = create_app(config_class=TestingConfig)
     # Swap in fake Redis
     app.redis_client = FakeRedis()
     return app

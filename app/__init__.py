@@ -1380,7 +1380,7 @@ def create_app(
 
         explicit_testing = bool(
             (config_class is not None and getattr(config_class, "TESTING", False) is True)
-            or (isinstance(env_name, str) and env_name.strip().lower() == "testing")
+            or (isinstance(env_name, str) and env_name.strip().lower() in {"testing", "testingconfig"})
         )
 
         # Production/staging indicators override non-testing caller selections.
