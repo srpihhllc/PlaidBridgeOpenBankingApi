@@ -216,7 +216,20 @@ def test_db_initialization_skips_create_all_during_alembic(
 ):
     """db.create_all should not run while Alembic is active."""
     monkeypatch.setenv("ALEMBIC_RUNNING", "1")
+
     monkeypatch.setenv("FLASK_ENV", "development")
+
+    monkeypatch.setenv("DB_USER", "ci_user")
+
+    monkeypatch.setenv("DB_PASSWORD", "ci_pass")
+
+    monkeypatch.setenv("DB_HOST", "localhost")
+
+    monkeypatch.setenv("DB_NAME", "ci_db")
+
+    monkeypatch.setenv("SECRET_KEY", "ci-secret-key-0123456789abcdef")
+
+    monkeypatch.setenv("JWT_SECRET_KEY", "ci-jwt-secret-key-0123456789abcdef")
 
     create_app("default")
 
