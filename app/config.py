@@ -1,6 +1,6 @@
 # =============================================================================
 # FILE: app/config.py
-# DESCRIPTION: Application configuration, environment selection, and validation.
+# DESCRIPTION: Application configuration, environment selection, validation.
 # =============================================================================
 
 from __future__ import annotations
@@ -46,10 +46,14 @@ def _ensure_redis_url(url: str | None) -> str | None:
     if not url:
         return None
     if url.startswith("redis://:"):
-        logger.warning("Redis URL omits username; inserting the default username.")
+        logger.warning(
+            "Redis URL omits username; inserting the default username."
+        )
         return url.replace("redis://:", "redis://default:", 1)
     if url.startswith("rediss://:"):
-        logger.warning("Redis TLS URL omits username; inserting the default username.")
+        logger.warning(
+            "Redis TLS URL omits username; inserting the default username."
+        )
         return url.replace("rediss://:", "rediss://default:", 1)
     return url
 
@@ -115,8 +119,8 @@ _CELERY_BROKER_URL = _ensure_redis_url(
 _REDIS_SOCKET_TIMEOUT = int(os.getenv("REDIS_SOCKET_TIMEOUT", "15"))
 _BLPOP_TIMEOUT = int(os.getenv("BLPOP_TIMEOUT", "5"))
 
-# Plaid and webhook configuration. These are exposed as config attributes so
-# application code can read them without accessing os.environ directly.
+# Plaid and webhook configuration. Exposed as config attributes so application
+# code can read them without accessing os.environ directly.
 _PLAID_CLIENT_ID = _clean_env_string("PLAID_CLIENT_ID")
 _PLAID_SECRET = _clean_env_string("PLAID_SECRET")
 _PLAID_ENV = _clean_env_string("PLAID_ENV", "production")
@@ -133,6 +137,7 @@ class BaseConfig:
     TESTING = False
     LOG_LEVEL = logging.INFO
     DEBUG_UI = as_bool(os.getenv("DEBUG_UI"), default=False)
+    SANDBOX_ENABLED = as_bool(os.getenv("SANDBOX_ENABLED"), default=True)
 
     APP_NAME = _APP_NAME
     APP_VERSION = _APP_VERSION
@@ -239,6 +244,7 @@ class BaseConfig:
             "db_host": _DB_HOST,
             "db_name": _DB_NAME,
             "debug_ui": cls.DEBUG_UI,
+            "sandbox_enabled": cls.SANDBOX_ENABLED,
             "system_operator_enabled": cls.SYSTEM_OPERATOR_ENABLED,
         }
 
@@ -256,8 +262,8 @@ class TestingConfig(BaseConfig):
     ENV = "testing"
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
-    SECRET_KEY = "test-secret-sentinel-key"
-    JWT_SECRET_KEY = "test-jwt-sentinel-key"
+    SECRET_KEY = "test-secret-sentinel-key"  # nosec B105
+    JWT_SECRET_KEY = "test-jwt-sentinel-key"  # nosec B105
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
 
@@ -301,7 +307,7 @@ def get_config_class(env_name: str | None = None):
         (os.getenv("FLASK_ENV") or "").strip().lower(),
     }
 
-    # Production/staging indicators override FLASK_CONFIG and non-testing selections.
+    # Production/staging indicators override FLASK_CONFIG and non-testing.
     if indicators & {"production", "prod"}:
         return ProductionConfig
     if "staging" in indicators:
