@@ -109,3 +109,5 @@ node_modules/
 source/
 mobile-app/package-lock.json
 logs/
+
+.env
