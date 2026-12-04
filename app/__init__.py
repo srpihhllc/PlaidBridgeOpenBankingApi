@@ -781,15 +781,19 @@ def _register_core_routes(flask_app: Flask) -> None:
                     payload["git_sha"] = git_sha
                 return jsonify(payload), 200
 
+        from app.decorators.access import admin_required
+
         if "diagnostics" not in flask_app.view_functions:
 
             @flask_app.route("/diagnostics", methods=["GET"])
+            @admin_required
             def diagnostics() -> Tuple[Response, int]:
                 return jsonify(_gather_diagnostics(flask_app)), 200
 
         if "dependency_graph" not in flask_app.view_functions:
 
             @flask_app.route("/dependency_graph", methods=["GET"])
+            @admin_required
             def dependency_graph() -> Tuple[Response, int]:
                 return jsonify(dependency_graph_data), 200
 

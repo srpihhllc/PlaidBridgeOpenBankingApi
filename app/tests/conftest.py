@@ -729,3 +729,44 @@ def auth_headers(client, app, user_factory):
                 )
 
     return headers
+
+@pytest.fixture
+def admin_client(app, client, db_session):
+    """Authenticated Flask test client backed by an admin User session."""
+    admin = db_session.query(User).filter_by(email="fixture_admin@example.com").first()
+    if not admin:
+        admin = User(
+            username="fixture_admin",
+            email="fixture_admin@example.com",
+            role="admin",
+            is_admin=True,
+            is_approved=True,
+        )
+        admin.set_password("TestPass123!")
+        db_session.add(admin)
+        db_session.commit()
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(admin.id)
+        sess["_fresh"] = True
+    return client
+
+
+@pytest.fixture
+def subscriber_client(app, client, db_session):
+    """Authenticated Flask test client backed by a non-admin subscriber session."""
+    sub = db_session.query(User).filter_by(email="fixture_sub@example.com").first()
+    if not sub:
+        sub = User(
+            username="fixture_sub",
+            email="fixture_sub@example.com",
+            role="subscriber",
+            is_admin=False,
+            is_approved=True,
+        )
+        sub.set_password("TestPass123!")
+        db_session.add(sub)
+        db_session.commit()
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(sub.id)
+        sess["_fresh"] = True
+    return client

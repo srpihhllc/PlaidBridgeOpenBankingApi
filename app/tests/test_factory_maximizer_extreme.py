@@ -102,16 +102,22 @@ def test_factory_extreme_environment_overrides():
 # =============================================================================
 
 
-def test_factory_extreme_blueprint_graph_paths():
-    """Ensures dependency graph and diagnostics routes execute under extreme conditions."""
-    app = create_app(config_class="app.config.TestingConfig")
-    client = app.test_client()
+def test_factory_extreme_blueprint_graph_paths_reject_anonymous(client):
+    """Ensures dependency graph and diagnostics routes reject anonymous callers with 401."""
+    assert client.get("/dependency_graph").status_code == 401
+    assert client.get("/diagnostics").status_code == 401
 
-    dg = client.get("/dependency_graph")
-    assert dg.status_code in (200, 500)
 
-    diag = client.get("/diagnostics")
-    assert diag.status_code in (200, 500)
+def test_factory_extreme_blueprint_graph_paths_reject_subscriber(subscriber_client):
+    """Ensures dependency graph and diagnostics routes reject non-admin subscribers with 403."""
+    assert subscriber_client.get("/dependency_graph").status_code == 403
+    assert subscriber_client.get("/diagnostics").status_code == 403
+
+
+def test_factory_extreme_blueprint_graph_paths_allow_admin(admin_client):
+    """Ensures dependency graph and diagnostics routes return 200 for authenticated admins."""
+    assert admin_client.get("/dependency_graph").status_code == 200
+    assert admin_client.get("/diagnostics").status_code == 200
 
 
 def test_factory_extreme_metrics_route():
