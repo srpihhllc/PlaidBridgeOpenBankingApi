@@ -303,33 +303,6 @@ def _register_error_handlers(flask_app: Flask) -> None:
         except Exception:
             pass
 
-        # --- Diagnostic crash dump ---
-        try:
-            import traceback
-
-            filepath = (
-                "/home/srpihhllc/PlaidBridgeOpenBankingApi/"
-                "forced_crash_dump.txt"
-            )
-            try:
-                with open(filepath, "a") as f:
-                    f.write(
-                        f"\n=== CRASH CAPTURED AT "
-                        f"{datetime.now(timezone.utc).isoformat()} ===\n"
-                    )
-                    try:
-                        f.write(f"URL: {request.url}\n")
-                        f.write(f"Method: {request.method}\n")
-                        f.write(f"Endpoint: {request.endpoint}\n")
-                    except Exception:
-                        f.write("Request context unavailable or partial\n")
-                    traceback.print_exc(file=f)
-                    f.write("=" * 60 + "\n")
-            except Exception:
-                pass
-        except Exception:
-            pass
-
         # --- CSRF Failure Handling ---
         if isinstance(e, CSRFError):
             csrf_desc = getattr(e, "description", str(e))

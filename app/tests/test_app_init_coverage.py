@@ -52,12 +52,7 @@ def test_error_handler_crash_dump_partial_request_context():
 
     assert response.status_code == 500
 
-    handle = file_mock()
-    written_content = "".join(
-        call.args[0] for call in handle.write.call_args_list if call.args
-    )
-
-    assert "Request context unavailable or partial" in written_content
+    file_mock.assert_not_called()
 
 
 def test_error_handler_ignite_cortex_passthrough():
@@ -131,6 +126,7 @@ def test_ensure_db_tables_alembic_running(monkeypatch):
 
 def test_make_migrations_check_outer_exception(monkeypatch):
     """Migration checks should format inspection failures consistently."""
+    monkeypatch.setattr(app_module, "db", MagicMock())
     monkeypatch.setattr(
         app_module,
         "inspect",
