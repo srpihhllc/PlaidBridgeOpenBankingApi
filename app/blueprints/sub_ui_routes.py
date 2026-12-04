@@ -27,7 +27,6 @@ from flask_login import current_user, login_required
 from app.constants import (
     BLUEPRINT_AUDIT_KEY,
     DEFAULT_TTL,
-    OPERATOR_MODE_KEY,
 )
 from app.decorators.access import has_permission, is_creator
 from app.dto.transaction_dto import TransactionDTO
@@ -38,6 +37,7 @@ from app.models.transactions import Transaction
 from app.models.user_dashboard import UserDashboard
 from app.services.category_analytics import compute_category_summary
 from app.services.fraud_analytics import compute_fraud_summary
+from app.services.ignition_service import operator_mode_is_active
 from app.services.timeline_analytics import compute_timeline
 from app.utils.redis_utils import get_redis_client
 from app.utils.telemetry import log_identity_event
@@ -48,6 +48,19 @@ sub_bp = Blueprint("sub_ui", __name__, url_prefix="/sub")
 # =============================================================================
 # Access Control
 # =============================================================================
+
+def has_sub_access(user: Any) -> bool:
+    role = getattr(user, "role", None)
+    if role == "lender":
+        return False
+    return (
+        role == "subscriber"
+        or is_creator(user)
+        or role in ("creator", "owner", "admin", "super_admin")
+        or operator_mode_is_active()
+        or has_permission(user, "read_operational_data")
+    )
+
 
 def require_subscriber() -> Any:
     """Strictly deny lenders; allow creators/owners and authorized subscribers."""
@@ -63,24 +76,12 @@ def require_subscriber() -> Any:
         )
         abort(403)
 
-    # 2. Creator / owner / admin super-user check
-    if is_creator(current_user) or role in ("creator", "owner", "admin"):
-        return current_user
-
-    # 3. Operator mode / operational access
-    operator_mode = session.get(OPERATOR_MODE_KEY) is True
-    operational_access = has_permission(current_user, "read_operational_data")
-
-    if operator_mode or operational_access:
-        return current_user
-
-    # 4. Standard subscriber check
-    if role != "subscriber":
+    if not has_sub_access(current_user):
         current_app.logger.warning(
             "ACCESS CHECK: operator_mode=%r role=%r operational_access=%r",
-            operator_mode,
+            operator_mode_is_active(),
             role,
-            operational_access,
+            has_permission(current_user, "read_operational_data"),
         )
         abort(403)
 
@@ -313,13 +314,10 @@ def sub_index():
         "is_authenticated",
         False,
     )
-    is_subscriber = (
-        authenticated
-        and getattr(current_user, "role", None) == "subscriber"
-    )
-    is_operator = session.get(OPERATOR_MODE_KEY) is True
+    if not authenticated:
+        return redirect(url_for("main.subscriber_login"))
 
-    if is_subscriber or is_operator:
+    if has_sub_access(current_user):
         user = require_subscriber()
 
         log_identity_event(
@@ -331,14 +329,14 @@ def sub_index():
 
         return redirect(url_for("sub_ui.dashboard"))
 
-    return redirect(url_for("main.subscriber_login"))
+    abort(403)
 
 
 @sub_bp.route("/dashboard", endpoint="dashboard")
 @login_required
 def dashboard():
     user = require_subscriber()
-    is_operator = bool(session.get(OPERATOR_MODE_KEY, False))
+    is_operator = operator_mode_is_active()
 
     log_identity_event(
         user_id=user.id,
