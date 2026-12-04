@@ -164,10 +164,37 @@ def test_route_hygiene_and_pruning_passes():
 
 @pytest.mark.parametrize(
     "route",
-    ["/readyz", "/version", "/diagnostics", "/dependency_graph", "/metrics"],
+    ["/readyz", "/version", "/metrics"],
 )
 def test_core_telemetry_routes(route):
-    """Verify foundational telemetry routes return safely."""
+    """Verify foundational public telemetry routes return safely."""
     app = create_app(config_class=TestingConfig)
     response = app.test_client().get(route)
     assert response.status_code in (200, 503)
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["/diagnostics", "/dependency_graph"],
+)
+def test_admin_telemetry_routes_reject_anonymous(client, route):
+    """Anonymous requests to admin telemetry routes must receive 401."""
+    assert client.get(route).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["/diagnostics", "/dependency_graph"],
+)
+def test_admin_telemetry_routes_reject_subscriber(subscriber_client, route):
+    """Authenticated non-admin subscribers must receive 403."""
+    assert subscriber_client.get(route).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["/diagnostics", "/dependency_graph"],
+)
+def test_admin_telemetry_routes_allow_admin(admin_client, route):
+    """Authenticated admins receive 200 on diagnostics and dependency graph."""
+    assert admin_client.get(route).status_code == 200
