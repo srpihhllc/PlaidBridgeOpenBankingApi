@@ -111,3 +111,12 @@ mobile-app/package-lock.json
 logs/
 
 .env
+
+# Runtime logs, SQLite state, SQL dumps, and dispute artifacts
+*.log
+*.log.*
+*.sql
+*.db
+backend_job_*.zip
+logs/
+storage/disputes/
