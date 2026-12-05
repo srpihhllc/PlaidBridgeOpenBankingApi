@@ -104,8 +104,8 @@ def test_factory_extreme_environment_overrides():
 
 def test_factory_extreme_blueprint_graph_paths_reject_anonymous(client):
     """Ensures dependency graph and diagnostics routes reject anonymous callers with 401."""
-    assert client.get("/dependency_graph").status_code == 401
-    assert client.get("/diagnostics").status_code == 401
+    r1 = client.get("/dependency_graph"); assert r1.status_code == 401; assert not ({"blueprints", "routes", "wiring", "infra", "config_summary"} & set((r1.get_json(silent=True) or {}).keys()))
+    r2 = client.get("/diagnostics"); assert r2.status_code == 401; assert not ({"blueprints", "routes", "wiring", "infra", "config_summary"} & set((r2.get_json(silent=True) or {}).keys()))
 
 
 def test_factory_extreme_blueprint_graph_paths_reject_subscriber(subscriber_client):

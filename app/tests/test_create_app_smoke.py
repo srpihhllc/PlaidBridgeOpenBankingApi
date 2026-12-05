@@ -179,7 +179,7 @@ def test_core_telemetry_routes(route):
 )
 def test_admin_telemetry_routes_reject_anonymous(client, route):
     """Anonymous requests to admin telemetry routes must receive 401."""
-    assert client.get(route).status_code == 401
+    resp = client.get(route); assert resp.status_code == 401; assert not ({"blueprints", "routes", "wiring", "infra", "config_summary"} & set((resp.get_json(silent=True) or {}).keys()))
 
 
 @pytest.mark.parametrize(
