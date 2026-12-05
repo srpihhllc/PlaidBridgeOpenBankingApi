@@ -4,6 +4,9 @@ import json
 import time
 
 from flask import Blueprint, jsonify
+from flask_login import login_required
+
+from app.decorators import admin_required
 
 from app.utils.redis_utils import get_redis_client
 
@@ -11,6 +14,8 @@ probe_bp = Blueprint("probe_bp", __name__)
 
 
 @probe_bp.route("/cockpit/bad_method_probe", methods=["GET"])
+@login_required
+@admin_required
 def bad_method_probe_tile():
     redis = get_redis_client()
     now = int(time.time())
