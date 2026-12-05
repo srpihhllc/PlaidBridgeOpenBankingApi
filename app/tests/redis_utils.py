@@ -15,7 +15,7 @@ from app.utils import redis_utils
 def app_context():
     """Provides a Flask application context for testing."""
     app = Flask(__name__)
-    app.config["REDIS_STORAGE_URI"] = "redis://localhost:6379"
+    app.config["REDIS_STORAGE_URI"] = "redis://localhost:12744"
     app.config["REDIS_CONNECT_TIMEOUT"] = 1
     app.config["REDIS_SOCKET_TIMEOUT"] = 2
     ctx = app.app_context()
@@ -85,8 +85,8 @@ def test_get_redis_client_no_url(monkeypatch, app_context):
 
 
 def test_get_redis_client_tls_flag(monkeypatch, app_context):
-    """Adds ssl=True only if URI starts with rediss://."""
-    app_context.config["REDIS_STORAGE_URI"] = "rediss://localhost:6379"
+    """Adds ssl=True only if URI starts with redis://."""
+    app_context.config["REDIS_STORAGE_URI"] = "redis://localhost:12744"
 
     def fake_from_url(*args, **kwargs):
         fake_from_url.kwargs = kwargs

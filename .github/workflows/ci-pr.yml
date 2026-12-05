@@ -193,11 +193,11 @@ jobs:
 
         ports:
 
-          - 6379:6379
+          - 12744:12744
 
         options: >-
 
-          --health-cmd "redis-cli ping"
+          --health-cmd "redis-cli -p 12744 ping"
 
           --health-interval 10s
 
@@ -211,9 +211,9 @@ jobs:
 
       DATABASE_URL: postgresql://test:test@localhost:5432/test_db
 
-      REDIS_URL: ${{ secrets.REDIS_URL || 'redis://localhost:6379' }}
+      REDIS_URL: ${{ secrets.REDIS_URL || 'redis://localhost:12744' }}
 
-      CELERY_BROKER_URL: ${{ secrets.CELERY_BROKER_URL || secrets.REDIS_URL || 'redis://localhost:6379' }}
+      CELERY_BROKER_URL: ${{ secrets.CELERY_BROKER_URL || secrets.REDIS_URL || 'redis://localhost:12744' }}
 
       FLASK_CONFIG: testing
 

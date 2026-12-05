@@ -50,11 +50,11 @@ def _ensure_redis_url(url: str | None) -> str | None:
             "Redis URL omits username; inserting the default username."
         )
         return url.replace("redis://:", "redis://default:", 1)
-    if url.startswith("rediss://:"):
+    if url.startswith("redis://:"):
         logger.warning(
             "Redis TLS URL omits username; inserting the default username."
         )
-        return url.replace("rediss://:", "rediss://default:", 1)
+        return url.replace("redis://:", "redis://default:", 1)
     return url
 
 
@@ -105,7 +105,7 @@ else:
         "sqlite:///:memory:",
     )
 
-# Redis settings. Either redis:// or rediss:// is accepted here.
+# Redis settings. Either redis:// or redis:// is accepted here.
 _RAW_REDIS_URL = _clean_env_string("REDIS_URL") or _clean_env_string(
     "REDIS_STORAGE_URI"
 )
@@ -219,9 +219,9 @@ class BaseConfig:
             ("REDIS_STORAGE_URI", cls.REDIS_STORAGE_URI),
             ("CELERY_BROKER_URL", cls.CELERY_BROKER_URL),
         ):
-            if url and not url.startswith(("redis://", "rediss://")):
+            if url and not url.startswith(("redis://", "redis://")):
                 raise RuntimeError(
-                    f"{label} must begin with redis:// or rediss://."
+                    f"{label} must begin with redis:// or redis://."
                 )
 
         if cls.REDIS_SOCKET_TIMEOUT <= cls.BLPOP_TIMEOUT:
@@ -253,9 +253,9 @@ class DevelopmentConfig(BaseConfig):
     ENV = "development"
     DEBUG = True
     LOG_LEVEL = logging.DEBUG
-    REDIS_URL = _REDIS_URL or "redis://localhost:6379/0"
-    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:6379/0"
-    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:6379/0"
+    REDIS_URL = _REDIS_URL or "redis://localhost:12744/0"
+    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:12744/0"
+    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:12744/0"
 
 
 class TestingConfig(BaseConfig):
@@ -270,9 +270,9 @@ class TestingConfig(BaseConfig):
     SYSTEM_OPERATOR_ID = "TERENCE_CORTEX_PRIME"
     SYSTEM_OPERATOR_ENABLED = True
 
-    REDIS_URL = _REDIS_URL or "redis://localhost:6379/0"
-    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:6379/0"
-    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:6379/0"
+    REDIS_URL = _REDIS_URL or "redis://localhost:12744/0"
+    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:12744/0"
+    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:12744/0"
     SERVER_NAME = os.getenv("TEST_SERVER_NAME", "localhost")
     PREFERRED_URL_SCHEME = os.getenv("TEST_PREFERRED_URL_SCHEME", "http")
 

@@ -23,7 +23,7 @@ def template_inheritance_command():
     try:
         # Resolves cleanly now because current_app is safely bound
         redis_client = redis.Redis.from_url(
-            current_app.config.get("REDIS_URL", "redis://localhost:6379/0")
+            current_app.config.get("REDIS_URL", "redis://localhost:12744/0")
         )
     except Exception:
         redis_client = None

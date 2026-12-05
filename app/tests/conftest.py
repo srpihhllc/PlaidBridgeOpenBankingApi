@@ -26,7 +26,7 @@ from unittest.mock import patch
 # -----------------------------------------------------------------------------
 
 os.environ["FLASK_ENV"] = "testing"
-os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+os.environ.setdefault("REDIS_URL", "redis://localhost:12744/0")
 for _k, _v in (("DB_USER", "ci_user"), ("DB_PASSWORD", "ci_pass"), ("DB_HOST", "localhost"), ("DB_NAME", "ci_db"), ("SECRET_KEY", "ci-test-secret-key-0123456789abcdef"), ("JWT_SECRET_KEY", "ci-jwt-secret-key-0123456789abcdef"), ("PLAID_CLIENT_ID", "test_plaid_client_id"), ("PLAID_SECRET", "test_plaid_secret"), ("PLAID_ENCRYPTION_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="), ("PII_ENCRYPTION_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")):
     os.environ.setdefault(_k, _v)
 os.environ["REDIS_STORAGE_URI"] = "memory://"

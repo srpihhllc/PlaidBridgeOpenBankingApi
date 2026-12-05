@@ -46,7 +46,7 @@ def test_configured_backend_matches_actual_storage(
         raise AssertionError("Redis must not connect during initialization")
 
     monkeypatch.setattr(Connection, "connect", forbid_network)
-    monkeypatch.setenv("REDIS_STORAGE_URI", "redis://localhost:6379/0")
+    monkeypatch.setenv("REDIS_STORAGE_URI", "redis://localhost:12744/0")
     app = Flask(__name__)
     app.config.update(TESTING=False, RATE_LIMIT_ENABLED=True)
     limiter = _create_limiter(app)

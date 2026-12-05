@@ -30,9 +30,9 @@ jobs:
       redis:
         image: redis:7
         ports:
-          - 6379:6379
+          - 12744:12744
         options: >-
-          --health-cmd="redis-cli ping"
+          --health-cmd="redis-cli -p 12744 ping"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -40,7 +40,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}/PlaidBridgeOpenBankingApi:${{ github.workspace }}
       DATABASE_URL: mysql+pymysql://test:test@127.0.0.1:3306/test_db
-      REDIS_URL: redis://127.0.0.1:6379/0
+      REDIS_URL: redis://127.0.0.1:12744/0
       FLASK_CONFIG: testing
       ALEMBIC_RUNNING: "1"
       PYTHONUNBUFFERED: "1"

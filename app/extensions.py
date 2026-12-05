@@ -187,7 +187,7 @@ def _get_limiter_storage_uri(app: Any, redis_enabled: bool) -> str:
             )
 
             host = connection_kwargs.get("host", "localhost")
-            port = connection_kwargs.get("port", 6379)
+            port = connection_kwargs.get("port", 12744)
             db_number = connection_kwargs.get("db", 0)
 
             return f"redis://{host}:{port}/{db_number}"
@@ -196,7 +196,7 @@ def _get_limiter_storage_uri(app: Any, redis_enabled: bool) -> str:
                 "[LIMITER] Could not derive storage URI from Redis client"
             )
 
-    return "redis://localhost:6379/0"
+    return "redis://localhost:12744/0"
 
 
 def _configure_limiter(

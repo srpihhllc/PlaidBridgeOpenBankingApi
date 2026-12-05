@@ -33,13 +33,13 @@ logger = logging.getLogger(__name__)
 
 # Require an explicit Redis broker URL. Accept redis:// for staging services
 
-# that do not support TLS and rediss:// when the broker has TLS enabled.
+# that do not support TLS and redis:// when the broker has TLS enabled.
 
 broker_url = os.environ["CELERY_BROKER_URL"]
 
 if urlsplit(broker_url).scheme not in {"redis", "rediss"}:
 
-    raise RuntimeError("CELERY_BROKER_URL must use redis:// or rediss://")
+    raise RuntimeError("CELERY_BROKER_URL must use redis:// or redis://")
 
 
 
