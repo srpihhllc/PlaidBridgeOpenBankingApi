@@ -29,7 +29,7 @@ def test_fallback_sentinels(monkeypatch, caplog):
     monkeypatch.setenv("PLAID_SECRET", "test_secret")
     monkeypatch.setenv("PLAID_ENCRYPTION_KEY", "Alue-BL-BhoHRBsHOIh7Z-IlKcSZ12nmXuQyYSH0skQ=")
     monkeypatch.setenv("PII_ENCRYPTION_KEY", "Alue-BL-BhoHRBsHOIh7Z-IlKcSZ12nmXuQyYSH0skQ=")
-    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:12744/0")
     caplog.set_level(logging.ERROR)
 
     import app as app_module

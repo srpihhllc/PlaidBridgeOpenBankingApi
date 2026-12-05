@@ -23,7 +23,7 @@ def template_block_audit_command():
     # 1. Defensively resolve Redis client
     try:
         redis_client = redis.Redis.from_url(
-            current_app.config.get("REDIS_URL", "redis://localhost:6379/0")
+            current_app.config.get("REDIS_URL", "redis://localhost:12744/0")
         )
     except Exception as e:
         click.echo(

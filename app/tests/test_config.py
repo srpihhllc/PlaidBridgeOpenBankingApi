@@ -186,7 +186,7 @@ class TestingConfig(BaseConfig):
     REFLECTORAI_API_ENDPOINT = None
 
     # Redis stub for tests
-    REDIS_URL = "redis://localhost:6379/0"
+    REDIS_URL = "redis://localhost:12744/0"
 
 
 class ProductionConfig(BaseConfig):

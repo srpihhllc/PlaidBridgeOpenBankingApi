@@ -834,7 +834,7 @@ def _get_safe_redis_client() -> Any | None:
 
         client = redis.Redis(
             host=os.getenv("REDIS_HOST", "localhost"),
-            port=int(os.getenv("REDIS_PORT", 6379)),
+            port=int(os.getenv("REDIS_PORT", 12744)),
             db=int(os.getenv("REDIS_DB", 0)),
             decode_responses=True,
         )

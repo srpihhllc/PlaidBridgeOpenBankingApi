@@ -54,7 +54,7 @@ This module contains the core Flask application for the **Financial Powerhouse A
 - **Secrets**: Loaded from environment variables (`.env` in dev, injected in prod).
 - **JWT & SECRET_KEY**: Must be rotated regularly.
 - **Rate Limiting**: Enabled globally to prevent abuse.
-- **Redis**: Defaults to `localhost:6379` for local dev.
+- **Redis**: Defaults to `localhost:12744` for local dev.
 - **Flask App**: Defaults to `localhost:5000` (configurable via `PORT`).
 
 ### Key Environment Variables
