@@ -18,6 +18,8 @@ jobs:
     services:
       redis:
         image: redis:7-alpine
+        env:
+          REDIS_ARGS: "--port 12744"
         ports:
           - 12744:12744
         options: >-
