@@ -29,6 +29,8 @@ jobs:
 
       redis:
         image: redis:7
+        env:
+          REDIS_ARGS: "--port 12744"
         ports:
           - 12744:12744
         options: >-
