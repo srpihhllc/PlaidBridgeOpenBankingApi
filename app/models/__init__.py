@@ -18,6 +18,13 @@ from .access_token import AccessToken
 from .mfa_code import MFACode
 from .user import User
 
+# Evidence plane
+from .evidence import (
+    EvidenceArtifact,
+    EvidenceBundle,
+    EvidenceClaim,
+)
+
 # Audit and timeline
 from .audit_log import AuditLog, FinancialAuditLog
 from .timeline_event import TimelineEvent
@@ -75,6 +82,9 @@ __all__ = [
     "ComplaintLog",
     "CreditLedger",
     "DisputeLog",
+    "EvidenceArtifact",
+    "EvidenceBundle",
+    "EvidenceClaim",
     "FinancialAuditLog",
     "FinancialSnapshot",
     "FraudReport",
