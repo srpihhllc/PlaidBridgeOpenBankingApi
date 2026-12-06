@@ -247,6 +247,28 @@ def mock_db_lookup_user(username: str) -> MockDBUser | None:
 
 
 def get_redis_client() -> MockRedisClient:
+
+    import os
+
+    from flask import current_app, has_app_context
+
+    in_testing = (
+
+        (has_app_context() and bool(current_app.config.get("TESTING")))
+
+        or os.getenv("FLASK_ENV") == "testing"
+
+        or "PYTEST_CURRENT_TEST" in os.environ
+
+    )
+
+    if not in_testing:
+
+        raise RuntimeError(
+
+            "security_utilities.get_redis_client() is a test mock; use app.utils.redis_utils.get_redis_client() in production."
+
+        )
     """Get or create the process-local mock Redis client."""
     if not hasattr(get_redis_client, "client"):
         setattr(get_redis_client, "client", MockRedisClient())

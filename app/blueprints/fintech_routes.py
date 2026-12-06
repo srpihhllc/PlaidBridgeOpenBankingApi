@@ -1042,35 +1042,24 @@ def mobile_list_cards():
 @fintech_bp.route("/transactions", methods=["GET"])
 @jwt_required()
 def mobile_list_transactions():
+    from app.services.transaction_ownership import (
+        serialize_mobile_transaction,
+        user_owned_account_id_set,
+        user_transactions_query,
+    )
+
     uid = str(get_jwt_identity())
     limit = min(int(request.args.get("limit", 50)), 200)
+    owned_ids = user_owned_account_id_set(uid)
+    if not owned_ids:
+        return jsonify({"status": "success", "transactions": []}), 200
     txns = (
-        BankTransaction.query.filter_by(user_id=uid)
+        user_transactions_query(uid)
         .order_by(BankTransaction.id.desc())
         .limit(limit)
         .all()
     )
-    items = []
-    for t in txns:
-        amt = float(t.amount or 0)
-        created_at = (
-            t.date.isoformat()
-            if getattr(t, "date", None)
-            else datetime.now(timezone.utc).isoformat()
-        )
-        items.append(
-            {
-                "id": t.id,
-                "transactionType": "deposit" if amt > 0 else "payment",
-                "amount": f"{abs(amt):.2f}",
-                "recipientName": t.merchant_name
-                or t.description
-                or "Merchant",
-                "description": t.description or t.merchant_name or "",
-                "status": "completed",
-                "createdAt": created_at,
-            }
-        )
+    items = [serialize_mobile_transaction(t, owned_ids) for t in txns]
     return jsonify({"status": "success", "transactions": items}), 200
 
 
@@ -1120,31 +1109,22 @@ def mobile_create_transfer():
 @fintech_bp.route("/transactions/<int:txn_id>", methods=["GET"])
 @jwt_required()
 def mobile_get_transaction(txn_id: int):
+    from app.services.transaction_ownership import (
+        get_user_transaction,
+        serialize_mobile_transaction,
+        user_owned_account_id_set,
+    )
+
     uid = str(get_jwt_identity())
-    t = BankTransaction.query.filter_by(id=txn_id, user_id=uid).first()
+    t = get_user_transaction(uid, txn_id)
     if not t:
         return _envelope_error("Transaction not found.", code=404)
-    amt = float(t.amount or 0)
-    created_at = (
-        t.date.isoformat()
-        if getattr(t, "date", None)
-        else datetime.now(timezone.utc).isoformat()
-    )
+    owned_ids = user_owned_account_id_set(uid)
     return (
         jsonify(
             {
                 "status": "success",
-                "transaction": {
-                    "id": t.id,
-                    "transactionType": "deposit" if amt > 0 else "payment",
-                    "amount": f"{abs(amt):.2f}",
-                    "recipientName": t.merchant_name
-                    or t.description
-                    or "Merchant",
-                    "description": t.description or t.merchant_name or "",
-                    "status": "completed",
-                    "createdAt": created_at,
-                },
+                "transaction": serialize_mobile_transaction(t, owned_ids),
             }
         ),
         200,
