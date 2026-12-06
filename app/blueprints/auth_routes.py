@@ -903,7 +903,19 @@ def api_logout():
     user_agent = request.user_agent.string
 
     if jti and exp:
-        add_token_to_blacklist(jti, exp)
+        from app.extensions import db
+        from app.models.revoked_token import RevokedToken
+        from app.services.token_revocation import revoke_jti
+
+        if not revoke_jti(jti, exp):
+            return jsonify(error="Token revocation unavailable, try again"), 503
+        try:
+            if user_id and not RevokedToken.is_jti_blocklisted(jti):
+                db.session.add(RevokedToken(jti=jti, user_id=str(user_id)))
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+            logger.exception("Audit write to revoked_tokens failed for jti=%s", jti)
         log_identity_event(
             user_id,
             "AUTH_JWT_REFRESH_REVOKED_API",

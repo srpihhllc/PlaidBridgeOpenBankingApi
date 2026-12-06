@@ -509,8 +509,17 @@ def init_extensions(app: Any) -> None:
             @jwt.token_in_blocklist_loader
             def check_if_token_revoked(jwt_header, jwt_payload):
                 del jwt_header
+                from flask import has_request_context, request
+                from app.services import token_revocation
+
                 jti = jwt_payload.get("jti")
-                return RevokedToken.is_jti_blocklisted(jti)
+                if not jti:
+                    return True
+                if has_request_context() and request.endpoint == "auth.api_logout":
+                    return token_revocation.is_revoked_best_effort(jti) or RevokedToken.is_jti_blocklisted(jti)
+                if jwt_payload.get("type") == "refresh":
+                    return token_revocation.is_revoked(jti) or RevokedToken.is_jti_blocklisted(jti)
+                return token_revocation.is_revoked_best_effort(jti) or RevokedToken.is_jti_blocklisted(jti)
 
             @jwt.user_lookup_loader
             def user_lookup_callback(_jwt_header, jwt_data):

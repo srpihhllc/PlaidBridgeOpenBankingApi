@@ -1244,17 +1244,6 @@ def _register_jwt_loaders(flask_app: Flask) -> None:
 
         return _resolve_identity(identity)
 
-    @jwt_manager.token_in_blocklist_loader
-    def check_if_token_revoked(_jwt_header: dict, jwt_data: dict) -> bool:
-        try:
-            from app import auth_handlers
-
-            is_revoked_fn = getattr(auth_handlers, "is_token_revoked", None)
-            if callable(is_revoked_fn):
-                return bool(is_revoked_fn(_jwt_header, jwt_data))
-            return False
-        except Exception:
-            return False
 
 
 def _apply_alias_fallbacks(app: Flask, old_prefix: str, new_prefix: str) -> None:
