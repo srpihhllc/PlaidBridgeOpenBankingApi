@@ -53,6 +53,8 @@ export const PLATFORM_CONFIG = {
       transfers: "/api/v1/fintech/transfers",
 
       accountSnapshot: "/api/v1/fintech/sandbox/account_snapshot",
+      beneficiaries: "/api/v1/fintech/beneficiaries",
+      preferences: "/api/v1/fintech/preferences",
 
     },
 
@@ -93,6 +95,7 @@ export const OWNER_NAME = "Terence Pollard Sr";
 
 
 export const SESSION_TOKEN_KEY = "pb_shield_access_token";
+export const REFRESH_TOKEN_KEY = "pb_shield_refresh_token";
 
 export const USER_INFO_KEY = "pb_shield_user_profile";
 

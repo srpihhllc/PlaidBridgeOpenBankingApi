@@ -4,6 +4,26 @@ import * as Auth from "@/lib/auth";
 
 
 
+export class ApiError extends Error {
+
+  constructor(
+
+    public status: number,
+
+    message: string,
+
+  ) {
+
+    super(message);
+
+    this.name = "ApiError";
+
+  }
+
+}
+
+
+
 export interface FintechAccount {
 
   id: number;
@@ -50,19 +70,121 @@ export interface FintechTransaction {
 
   amount: string;
 
-  recipientName?: string;
+  recipientName?: string | null;
 
-  description?: string;
+  description?: string | null;
 
   status: "pending" | "completed" | "failed" | "cancelled";
 
-  createdAt: string;
+  createdAt: string | null;
 
 }
 
 
 
-export async function apiCall<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+type ApiCallOptions = {
+
+  skipAuth?: boolean;
+
+  noRetry?: boolean;
+
+};
+
+
+
+let refreshPromise: Promise<boolean> | null = null;
+
+
+
+async function clearLocalAuthState(): Promise<void> {
+
+  await Auth.removeSessionToken();
+
+  await Auth.removeRefreshToken();
+
+  await Auth.clearUserInfo();
+
+}
+
+
+
+async function refreshAccessToken(): Promise<boolean> {
+
+  if (!refreshPromise) {
+
+    refreshPromise = (async () => {
+
+      const rt = await Auth.getRefreshToken();
+
+      if (!rt) {
+
+        return false;
+
+      }
+
+      try {
+
+        const res = await apiCall<{ access_token: string; refresh_token?: string }>(
+
+          PLATFORM_CONFIG.endpoints.auth.refresh,
+
+          {
+
+            method: "POST",
+
+            headers: { Authorization: `Bearer ${rt}` },
+
+          },
+
+          { skipAuth: true, noRetry: true },
+
+        );
+
+        if (!res.access_token) {
+
+          return false;
+
+        }
+
+        await Auth.setSessionToken(res.access_token);
+
+        if (res.refresh_token) {
+
+          await Auth.setRefreshToken(res.refresh_token);
+
+        }
+
+        return true;
+
+      } catch {
+
+        return false;
+
+      } finally {
+
+        refreshPromise = null;
+
+      }
+
+    })();
+
+  }
+
+  return refreshPromise;
+
+}
+
+
+
+export async function apiCall<T>(
+
+  endpoint: string,
+
+  options: RequestInit = {},
+
+  callOpts: ApiCallOptions = {},
+
+): Promise<T> {
 
   const headers: Record<string, string> = {
 
@@ -74,11 +196,15 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
 
 
 
-  const sessionToken = await Auth.getSessionToken();
+  if (!callOpts.skipAuth && !headers["Authorization"]) {
 
-  if (sessionToken) {
+    const sessionToken = await Auth.getSessionToken();
 
-    headers["Authorization"] = `Bearer ${sessionToken}`;
+    if (sessionToken) {
+
+      headers["Authorization"] = `Bearer ${sessionToken}`;
+
+    }
 
   }
 
@@ -104,6 +230,22 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
 
 
 
+  if (response.status === 401 && !callOpts.noRetry && !callOpts.skipAuth) {
+
+    const refreshed = await refreshAccessToken();
+
+    if (refreshed) {
+
+      return apiCall<T>(endpoint, options, { ...callOpts, noRetry: true });
+
+    }
+
+    await clearLocalAuthState();
+
+  }
+
+
+
   if (!response.ok) {
 
     const errorText = await response.text();
@@ -122,7 +264,7 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
 
     }
 
-    throw new Error(errorMessage || `API call failed: ${response.statusText}`);
+    throw new ApiError(response.status, errorMessage || `API call failed: ${response.statusText}`);
 
   }
 
@@ -140,7 +282,21 @@ export async function apiCall<T>(endpoint: string, options: RequestInit = {}): P
 
   const text = await response.text();
 
-  return (text ? JSON.parse(text) : {}) as T;
+  if (!text) {
+
+    return {} as T;
+
+  }
+
+  try {
+
+    return JSON.parse(text) as T;
+
+  } catch {
+
+    return {} as T;
+
+  }
 
 }
 
@@ -166,11 +322,19 @@ export async function loginWithPassword(
 
     },
 
+    { skipAuth: true, noRetry: true },
+
   );
 
   if (result.access_token) {
 
     await Auth.setSessionToken(result.access_token);
+
+  }
+
+  if (result.refresh_token) {
+
+    await Auth.setRefreshToken(result.refresh_token);
 
   }
 
@@ -188,17 +352,71 @@ export async function loginWithPassword(
 
 export async function logout(): Promise<void> {
 
-  try {
+  const refreshToken = await Auth.getRefreshToken();
 
-    await apiCall<void>(PLATFORM_CONFIG.endpoints.auth.logout, { method: "POST" });
+  const baseUrl = getApiBaseUrl();
 
-  } finally {
+  const url = baseUrl
 
-    await Auth.removeSessionToken();
+    ? `${baseUrl}${PLATFORM_CONFIG.endpoints.auth.logout}`
 
-    await Auth.clearUserInfo();
+    : PLATFORM_CONFIG.endpoints.auth.logout;
+
+
+
+  const headers: Record<string, string> = {
+
+    "Content-Type": "application/json",
+
+  };
+
+  if (refreshToken) {
+
+    headers["Authorization"] = `Bearer ${refreshToken}`;
 
   }
+
+
+
+  const response = await fetch(url, {
+
+    method: "POST",
+
+    headers,
+
+    credentials: "include",
+
+  });
+
+
+
+  if (response.ok || response.status === 401) {
+
+    await clearLocalAuthState();
+
+    return;
+
+  }
+
+
+
+  const errorText = await response.text();
+
+  let errorMessage = errorText;
+
+  try {
+
+    const errorJson = JSON.parse(errorText);
+
+    errorMessage = errorJson.error || errorJson.message || errorJson.msg || errorText;
+
+  } catch {
+
+    // keep raw text
+
+  }
+
+  throw new ApiError(response.status, errorMessage || `Logout failed: ${response.statusText}`);
 
 }
 
@@ -244,9 +462,15 @@ export async function getMe(): Promise<{
 
     };
 
-  } catch {
+  } catch (error) {
 
-    return null;
+    if (error instanceof ApiError && error.status === 401) {
+
+      return null;
+
+    }
+
+    throw error;
 
   }
 
@@ -444,8 +668,6 @@ export async function establishSession(token: string): Promise<boolean> {
 
 
 
-
-
 export interface FintechBeneficiary {
 
   id: number;
@@ -496,7 +718,7 @@ export async function fetchBeneficiaries(): Promise<FintechBeneficiary[]> {
 
   const res = await apiCall<{ beneficiaries?: FintechBeneficiary[] }>(
 
-    "/api/v1/fintech/beneficiaries",
+    PLATFORM_CONFIG.endpoints.banking.beneficiaries,
 
   );
 
@@ -518,7 +740,7 @@ export async function createBeneficiary(payload: {
 
   const res = await apiCall<{ beneficiary: FintechBeneficiary }>(
 
-    "/api/v1/fintech/beneficiaries",
+    PLATFORM_CONFIG.endpoints.banking.beneficiaries,
 
     {
 
@@ -538,7 +760,7 @@ export async function createBeneficiary(payload: {
 
 export async function deleteBeneficiary(id: number): Promise<void> {
 
-  await apiCall(`/api/v1/fintech/beneficiaries/${id}`, { method: "DELETE" });
+  await apiCall(`${PLATFORM_CONFIG.endpoints.banking.beneficiaries}/${id}`, { method: "DELETE" });
 
 }
 
@@ -548,7 +770,7 @@ export async function fetchPreferences(): Promise<FintechPreferences> {
 
   const res = await apiCall<{ preferences: FintechPreferences }>(
 
-    "/api/v1/fintech/preferences",
+    PLATFORM_CONFIG.endpoints.banking.preferences,
 
   );
 
