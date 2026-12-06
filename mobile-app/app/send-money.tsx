@@ -1,7 +1,7 @@
 import { StyleSheet, View, Pressable, ScrollView, TextInput, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { BiometricConfirmation } from "@/components/biometric-confirmation";
@@ -24,9 +24,19 @@ export default function SendMoneyScreen() {
 
   const { data: accounts = [] } = useAccounts(isAuthenticated);
 
-  const [selectedAccountId, setSelectedAccountId] = useState<number | null>(
-    accounts.length > 0 ? accounts[0].id : null
-  );
+  const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
+
+
+
+  useEffect(() => {
+
+    if (selectedAccountId === null && accounts.length > 0) {
+
+      setSelectedAccountId(accounts[0].id);
+
+    }
+
+  }, [accounts, selectedAccountId]);
   const [showBiometricConfirm, setShowBiometricConfirm] = useState(false);
 
   const createTransactionMutation = useCreateTransfer(() => {
@@ -49,12 +59,17 @@ export default function SendMoneyScreen() {
   const handleBiometricConfirm = async () => {
     try {
       await createTransactionMutation.mutateAsync({
+
         accountId: selectedAccountId!,
-        transactionType: "transfer",
+
         amount,
+
         recipientName,
+
         recipientAccount,
-        description,
+
+        description: description || undefined,
+
       });
       setShowBiometricConfirm(false);
     } catch (error) {

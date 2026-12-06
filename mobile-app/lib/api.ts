@@ -72,11 +72,21 @@ export interface FintechTransaction {
 
   recipientName?: string | null;
 
+  recipientAccount?: string | null;
+
   description?: string | null;
 
   status: "pending" | "completed" | "failed" | "cancelled";
 
+  referenceNumber?: string | null;
+
+  currency?: string;
+
+  fee?: string | null;
+
   createdAt: string | null;
+
+  updatedAt?: string | null;
 
 }
 
@@ -695,7 +705,7 @@ export interface FintechPreferences {
   biometricEnabled: boolean;
 
   twoFactorEnabled: boolean;
-
+  sessionTimeout?: number;
 }
 
 

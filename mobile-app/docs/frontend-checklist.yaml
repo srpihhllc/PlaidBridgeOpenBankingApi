@@ -224,7 +224,7 @@ qa_checklist:
   - "Set EXPO_PUBLIC_API_BASE_URL for local/dev/staging/production before running app"
   - "Test web OAuth: open loginUrl (getLoginUrl) -> portal -> backend /api/oauth/callback -> cookie set -> call /api/auth/me"
   - "Test native OAuth: open loginUrl on device -> portal -> deep link -> app extracts code -> GET /api/oauth/mobile -> app_session_id returned -> store and use Authorization: Bearer"
-  - "Verify tRPC mutations/queries return expected shapes; compare with server/routers.ts zod shapes"
+  - "Verify tRPC mutations/queries return expected shapes; compare with Flask /api/v1/fintech route contracts"
   - "Confirm CORS and credentials: backend returns Access-Control-Allow-Credentials and frontend fetch uses credentials: 'include' for cookie flows"
 
 notes:
