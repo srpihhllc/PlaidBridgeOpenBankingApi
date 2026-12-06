@@ -124,7 +124,7 @@ export default function TransactionDetailsScreen() {
             Currency
           </ThemedText>
           <ThemedText type="defaultSemiBold" style={styles.detailValue}>
-            {transaction.currency}
+            {transaction.currency ?? "USD"}
           </ThemedText>
         </View>
 
@@ -135,7 +135,7 @@ export default function TransactionDetailsScreen() {
             Fee
           </ThemedText>
           <ThemedText type="defaultSemiBold" style={styles.detailValue}>
-            ${parseFloat(transaction.fee).toFixed(2)}
+            ${transaction.fee ? parseFloat(transaction.fee).toFixed(2) : "0.00"}
           </ThemedText>
         </View>
       </ThemedView>
@@ -183,7 +183,7 @@ export default function TransactionDetailsScreen() {
             Created
           </ThemedText>
           <ThemedText type="defaultSemiBold" style={styles.detailValue}>
-            {new Date(transaction.createdAt).toLocaleString()}
+            {transaction.createdAt ? new Date(transaction.createdAt).toLocaleString() : "—"}
           </ThemedText>
         </View>
 
@@ -194,7 +194,7 @@ export default function TransactionDetailsScreen() {
             Updated
           </ThemedText>
           <ThemedText type="defaultSemiBold" style={styles.detailValue}>
-            {new Date(transaction.updatedAt).toLocaleString()}
+            {transaction.updatedAt ? new Date(transaction.updatedAt).toLocaleString() : "—"}
           </ThemedText>
         </View>
       </ThemedView>

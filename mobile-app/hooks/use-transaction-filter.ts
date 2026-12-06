@@ -9,20 +9,9 @@ export interface TransactionFilters {
   maxAmount: number | null;
 }
 
-export interface FilteredTransaction {
-  id: number;
-  transactionType: string;
-  amount: string;
-  recipientName: string | null;
-  description: string | null;
-  status: string;
-  createdAt: string | Date;
-  currency: string;
-  fee: string;
-  referenceNumber?: string | null;
-  recipientAccount?: string | null;
-  updatedAt: string | Date;
-}
+import type { FintechTransaction } from "@/lib/api";
+
+export type FilteredTransaction = FintechTransaction;
 
 export function useTransactionFilter(transactions: FilteredTransaction[]) {
   const [filters, setFilters] = useState<TransactionFilters>({
@@ -57,6 +46,7 @@ export function useTransactionFilter(transactions: FilteredTransaction[]) {
 
       // Date range filter
       if (filters.startDate || filters.endDate) {
+        if (!transaction.createdAt) return false;
         const transactionDate = new Date(transaction.createdAt);
 
         if (filters.startDate) {

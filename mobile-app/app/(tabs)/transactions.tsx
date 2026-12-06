@@ -153,7 +153,7 @@ export default function TransactionsScreen() {
               recipientName={item.recipientName || undefined}
               description={item.description || undefined}
               status={item.status as "pending" | "completed" | "failed" | "cancelled"}
-              date={new Date(item.createdAt)}
+              date={item.createdAt ? new Date(item.createdAt) : new Date()}
               onPress={() => handleTransactionPress(item.id)}
             />
           )}
