@@ -40,4 +40,14 @@
   path: tiles/ttl_dashboard_tile.py
   description: Cockpit overlay showing TTL freshness for CLI and subsystem telemetry
 
+- tile: evidence_bundle_tile
+  path: cockpit/tiles/evidence_bundle_tile.py
+  description: Cockpit tile surfacing EvidenceBundle seal status and digests
 
+- tile: claim_audit_tile
+  path: cockpit/tiles/claim_audit_tile.py
+  description: Cockpit tile auditing EvidenceClaim citations and confidence
+
+- tile: artifact_explorer_tile
+  path: cockpit/tiles/artifact_explorer_tile.py
+  description: Cockpit tile inspecting EvidenceArtifacts and SHA-256 digests

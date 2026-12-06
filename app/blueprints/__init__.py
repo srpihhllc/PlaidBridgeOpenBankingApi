@@ -48,6 +48,18 @@ _EXPLICIT_ORDER: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
         ("lender_risk_tile_bp",),
     ),
     (
+        "app.cockpit.tiles.evidence_bundle_tile",
+        ("evidence_bundle_tile_bp",),
+    ),
+    (
+        "app.cockpit.tiles.claim_audit_tile",
+        ("claim_audit_tile_bp",),
+    ),
+    (
+        "app.cockpit.tiles.artifact_explorer_tile",
+        ("artifact_explorer_tile_bp",),
+    ),
+    (
         "app.blueprints.polsia_routes",
         ("polsia_bp",),
     ),  # Polsia autonomous agent webhook route handler
