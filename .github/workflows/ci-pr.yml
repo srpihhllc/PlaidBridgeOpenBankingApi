@@ -189,7 +189,7 @@ jobs:
 
       redis:
 
-        image: redis:7
+        image: redis/redis-stack-server:latest
 
         env:
           REDIS_ARGS: "--port 12744"
