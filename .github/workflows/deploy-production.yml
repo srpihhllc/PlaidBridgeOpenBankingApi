@@ -31,7 +31,7 @@ jobs:
           --health-timeout=5s
           --health-retries=10
       redis:
-        image: redis:/redis-stack-server:latest
+        image: redis/redis-stack-server:latest
         env:
           REDIS_ARGS: "--port 12744"
         ports:
