@@ -113,7 +113,11 @@ class EvidenceBundle(Model):
                     "predicate": c.predicate,
                     "value_text": c.value_text,
                     "numeric_value": (
-                        str(c.numeric_value)
+                        str(
+                            Decimal(str(c.numeric_value)).quantize(
+                                Decimal("0.0001")
+                            )
+                        )
                         if c.numeric_value is not None
                         else None
                     ),
