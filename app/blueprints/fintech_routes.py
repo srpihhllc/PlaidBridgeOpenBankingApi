@@ -154,17 +154,20 @@ def _envelope_success(data: dict[str, Any]) -> tuple:
 
 
 def _envelope_error(
-    message: str, vendor: str | None = None, code: int | None = None
+    message: str,
+    vendor: str | None = None,
+    code: int | None = None,
+    error_code: str | None = None,
 ) -> tuple:
     """
-    Standardized error envelope with optional vendor and HTTP code override.
+    Standardized error envelope with optional vendor, error code, and HTTP code override.
     """
     return (
         jsonify(
             {
                 "status": "error",
                 "error": {
-                    "code": "E_VENDOR" if vendor else "E_INPUT",
+                    "code": error_code or ("E_VENDOR" if vendor else "E_INPUT"),
                     "message": message,
                     "vendor": vendor,
                 },
@@ -877,7 +880,7 @@ def shield_verify_lender_kyc():
         )
         return jsonify({"status": "success", "lender": lender.to_dict()}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code)
+        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
 
 
 @fintech_bp.route("/shield/proxy/snapshot", methods=["POST"])
@@ -893,7 +896,7 @@ def shield_scoped_proxy_snapshot():
         )
         return jsonify({"status": "success", "data": res}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code)
+        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
 
 
 @fintech_bp.route("/shield/agreement/audit", methods=["POST"])
@@ -923,7 +926,7 @@ def shield_audit_loan_agreement():
             201,
         )
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code)
+        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
 
 
 @fintech_bp.route("/shield/disclosure/sign", methods=["POST"])
@@ -949,7 +952,7 @@ def shield_sign_disclosure():
             200,
         )
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code)
+        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
 
 
 @fintech_bp.route("/shield/escrow/disburse", methods=["POST"])
@@ -965,10 +968,72 @@ def shield_disburse_escrow():
         )
         return jsonify({"status": "success", "data": res}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code)
+        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
 
 
 # =============================================================================
+
+@fintech_bp.route("/shield/default/enforce", methods=["POST"])
+@jwt_required()
+@csrf.exempt
+def shield_enforce_loan_default():
+    data = _json()
+    raw_id = data.get("agreement_id")
+    if (
+        raw_id is None
+        or isinstance(raw_id, bool)
+        or not isinstance(raw_id, (int, str))
+    ):
+        return _envelope_error("agreement_id must be a valid integer.")
+    if isinstance(raw_id, str):
+        s_id = raw_id.strip()
+        is_int = s_id.isdigit() or (
+            s_id.startswith("-") and s_id[1:].isdigit()
+        )
+        if not is_int:
+            return _envelope_error("agreement_id must be a valid integer.")
+        agreement_id = int(s_id)
+    else:
+        agreement_id = raw_id
+
+    if "full_default" not in data:
+        full_default = True
+    else:
+        raw_fd = data["full_default"]
+        if isinstance(raw_fd, bool):
+            full_default = raw_fd
+        elif isinstance(raw_fd, str) and raw_fd.strip().lower() in (
+            "true",
+            "false",
+        ):
+            full_default = raw_fd.strip().lower() == "true"
+        else:
+            return _envelope_error("full_default must be a boolean.")
+
+    uid = str(get_jwt_identity())
+    user = db.session.get(User, uid)
+    is_admin = bool(
+        user
+        and (
+            user.is_admin
+            or user.is_super_admin
+            or getattr(user, "role", None) in ("admin", "super_admin")
+        )
+    )
+    try:
+        res = MockShieldService.enforce_loan_default(
+            agreement_id=agreement_id,
+            full_default=full_default,
+            actor_user_id=uid,
+            is_admin=is_admin,
+        )
+        return jsonify({"status": "success", "data": res}), 200
+    except ShieldSecurityError as exc:
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
+
+
 # 5. MOBILE APP UNIFIED BANKING ENDPOINTS (ACCOUNTS, CARDS, TXNS, TRANSFERS)
 # =============================================================================
 

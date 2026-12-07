@@ -330,3 +330,142 @@ def test_full_mock_shield_lifecycle(shield_ctx):
 
     assert Decimal(wallet.balance) == Decimal("0.00")
 
+
+def test_shield_routes_and_default_enforcement_auth():
+    from flask_jwt_extended import create_access_token
+
+    app = create_app(config_class=TestingConfig)
+    with app.app_context():
+        db.create_all()
+        lender_u = User(id="lnd-http-1", username="lnd_http", email="lnd_http@example.com", role="lender")
+        lender_u.set_password("StrongPass!123")
+        borrower_u = User(id="brw-http-1", username="brw_http", email="brw_http@example.com", role="subscriber")
+        borrower_u.set_password("StrongPass!123")
+        admin_u = User(id="adm-http-1", username="adm_http", email="adm_http@example.com", role="admin", is_admin=True)
+        admin_u.set_password("StrongPass!123")
+        db.session.add_all([lender_u, borrower_u, admin_u])
+        db.session.flush()
+        lender = Lender(user_id=lender_u.id, business_name="HTTP Capital LLC", owner_name="Elena Cruz", ssn_or_ein="98-7654321", license_number="LIC-TN-4410", address="100 Main St, Memphis, TN 38103")
+        db.session.add(lender)
+        db.session.commit()
+
+        client = app.test_client()
+        lender_hdr = {"Authorization": f"Bearer {create_access_token(identity=lender_u.id)}"}
+        borrower_hdr = {"Authorization": f"Bearer {create_access_token(identity=borrower_u.id)}"}
+        admin_hdr = {"Authorization": f"Bearer {create_access_token(identity=admin_u.id)}"}
+
+        bad_kyc = client.post("/api/v1/fintech/shield/kyc/verify", json={"photo_id_verified": False, "phone_verified": True}, headers=lender_hdr)
+        assert bad_kyc.status_code == 403
+        assert bad_kyc.get_json()["error"]["code"] == "E_KYC_FAILED"
+
+        MockShieldService.verify_lender_kyc(lender_user_id=lender_u.id, photo_id_verified=True, phone_verified=True, bank_linked=True)
+        ag = MockShieldService.evaluate_loan_agreement(lender_user_id=lender_u.id, borrower_id=borrower_u.id, terms="Fixed 12-month installment", apr_percent=12.0, origination_fee_percent=2.0, unilateral_sweep=False)
+        MockShieldService.sign_borrower_disclosure(borrower_id=borrower_u.id, agreement_id=ag.id, acknowledged_rules=True, signature_text="Brw Http")
+        MockShieldService.disburse_escrowed_loan(lender_user_id=lender_u.id, agreement_id=ag.id, principal_amount="1500.00")
+
+        unauth_res = client.post("/api/v1/fintech/shield/default/enforce", json={"agreement_id": ag.id, "full_default": False}, headers=borrower_hdr)
+        assert unauth_res.status_code == 403
+        assert unauth_res.get_json()["error"]["code"] == "E_UNAUTHORIZED_ENFORCEMENT"
+
+        delinq_res = client.post("/api/v1/fintech/shield/default/enforce", json={"agreement_id": ag.id, "full_default": False}, headers=lender_hdr)
+        assert delinq_res.status_code == 200
+        assert delinq_res.get_json()["data"]["status"] == "delinquent_frozen"
+
+        final_res = client.post("/api/v1/fintech/shield/default/enforce", json={"agreement_id": ag.id, "full_default": True}, headers=admin_hdr)
+        assert final_res.status_code == 200
+        assert final_res.get_json()["data"]["status"] == "defaulted_clawback"
+        assert Decimal(final_res.get_json()["data"]["clawback_returned_to_lender"]) == Decimal("1500.00")
+
+
+def test_shield_default_enforcement_input_validation():
+    from flask_jwt_extended import create_access_token
+
+    app = create_app(config_class=TestingConfig)
+    with app.app_context():
+        db.create_all()
+        lu = User(
+            id="lnd-val-1",
+            username="lnd_val",
+            email="lnd_val@example.com",
+            role="lender",
+        )
+        lu.set_password("StrongPass!123")
+        bu = User(
+            id="brw-val-1",
+            username="brw_val",
+            email="brw_val@example.com",
+            role="subscriber",
+        )
+        bu.set_password("StrongPass!123")
+        db.session.add_all([lu, bu])
+        db.session.flush()
+        db.session.add(
+            Lender(
+                user_id=lu.id,
+                business_name="Val Capital",
+                owner_name="Test Owner",
+                ssn_or_ein="00-0000001",
+                license_number="LIC-TEST-001",
+                address="1 Test Way, Testville, TN 00000",
+            )
+        )
+        db.session.commit()
+        MockShieldService.verify_lender_kyc(
+            lender_user_id=lu.id,
+            photo_id_verified=True,
+            phone_verified=True,
+            bank_linked=True,
+        )
+        ag = MockShieldService.evaluate_loan_agreement(
+            lender_user_id=lu.id,
+            borrower_id=bu.id,
+            terms="Fixed 12m",
+            apr_percent=12.0,
+            origination_fee_percent=2.0,
+            unilateral_sweep=False,
+        )
+        MockShieldService.sign_borrower_disclosure(
+            borrower_id=bu.id,
+            agreement_id=ag.id,
+            acknowledged_rules=True,
+            signature_text="Test Borrower",
+        )
+        MockShieldService.disburse_escrowed_loan(
+            lender_user_id=lu.id,
+            agreement_id=ag.id,
+            principal_amount="500.00",
+        )
+        client = app.test_client()
+        token = create_access_token(identity=lu.id)
+        hdr = {"Authorization": f"Bearer {token}"}
+        bad_payloads = (
+            {"full_default": False},
+            {"agreement_id": "abc", "full_default": False},
+            {"agreement_id": True, "full_default": False},
+            {"agreement_id": 1.5, "full_default": False},
+            {"agreement_id": ag.id, "full_default": "yes"},
+            {"agreement_id": ag.id, "full_default": 1},
+            {"agreement_id": ag.id, "full_default": None},
+        )
+        for bad in bad_payloads:
+            r = client.post(
+                "/api/v1/fintech/shield/default/enforce",
+                json=bad,
+                headers=hdr,
+            )
+            assert r.status_code == 422
+            assert r.get_json()["error"]["code"] == "E_INPUT"
+        r_false = client.post(
+            "/api/v1/fintech/shield/default/enforce",
+            json={"agreement_id": ag.id, "full_default": "false"},
+            headers=hdr,
+        )
+        assert r_false.status_code == 200
+        assert r_false.get_json()["data"]["status"] == "delinquent_frozen"
+        r_true = client.post(
+            "/api/v1/fintech/shield/default/enforce",
+            json={"agreement_id": str(ag.id), "full_default": "TRUE"},
+            headers=hdr,
+        )
+        assert r_true.status_code == 200
+        assert r_true.get_json()["data"]["status"] == "defaulted_clawback"
