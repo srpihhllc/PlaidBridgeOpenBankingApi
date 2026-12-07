@@ -286,6 +286,8 @@ class MockShieldService:
 
         db.session.add(snap)
 
+        db.session.flush()
+
         _emit_shield_event(
 
             app_rec.subscriber_id,
@@ -626,6 +628,8 @@ class MockShieldService:
 
     ) -> dict[str, Any]:
 
+        MockShieldService.assert_lender_kyc_verified(lender_user_id)
+
         agreement = LoanAgreement.query.filter_by(
 
             id=agreement_id, lender_id=str(lender_user_id)
@@ -635,6 +639,18 @@ class MockShieldService:
         if not agreement:
 
             raise ShieldSecurityError("Loan agreement not found.", "E_AGREEMENT_MISSING", 404)
+
+        if agreement.status != "active_escrow":
+
+            raise ShieldSecurityError(
+
+                "Debits are only permitted on agreements in active escrow.",
+
+                "E_AGREEMENT_NOT_ACTIVE",
+
+                403,
+
+            )
 
 
 
@@ -688,6 +704,10 @@ class MockShieldService:
 
         full_default: bool = True,
 
+        actor_user_id: str | None = None,
+
+        is_admin: bool = False,
+
     ) -> dict[str, Any]:
 
         agreement = db.session.get(LoanAgreement, agreement_id)
@@ -695,6 +715,30 @@ class MockShieldService:
         if not agreement:
 
             raise ShieldSecurityError("Loan agreement not found.", "E_AGREEMENT_MISSING", 404)
+
+        if actor_user_id is not None and not is_admin and str(agreement.lender_id) != str(actor_user_id):
+
+            raise ShieldSecurityError(
+
+                "Only the originating lender or an authorized admin may enforce default.",
+
+                "E_UNAUTHORIZED_ENFORCEMENT",
+
+                403,
+
+            )
+
+        if agreement.status not in ("active_escrow", "delinquent_frozen"):
+
+            raise ShieldSecurityError(
+
+                "Default enforcement requires an active or delinquent escrowed agreement.",
+
+                "E_AGREEMENT_NOT_ACTIVE",
+
+                403,
+
+            )
 
 
 

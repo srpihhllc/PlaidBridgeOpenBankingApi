@@ -1227,6 +1227,13 @@
     "endpoint": "fintech_bp.shield_audit_loan_agreement"
   },
   {
+    "rule": "/api/v1/fintech/shield/default/enforce",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "fintech_bp.shield_enforce_loan_default"
+  },
+  {
     "rule": "/api/v1/fintech/shield/disclosure/sign",
     "methods": [
       "POST"
