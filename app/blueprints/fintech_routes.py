@@ -160,14 +160,15 @@ def _envelope_error(
     error_code: str | None = None,
 ) -> tuple:
     """
-    Standardized error envelope with optional vendor, error code, and HTTP code override.
+    Standardized error envelope with optional vendor, code, and HTTP status.
     """
     return (
         jsonify(
             {
                 "status": "error",
                 "error": {
-                    "code": error_code or ("E_VENDOR" if vendor else "E_INPUT"),
+                    "code": error_code
+                    or ("E_VENDOR" if vendor else "E_INPUT"),
                     "message": message,
                     "vendor": vendor,
                 },
@@ -880,7 +881,9 @@ def shield_verify_lender_kyc():
         )
         return jsonify({"status": "success", "lender": lender.to_dict()}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
 
 
 @fintech_bp.route("/shield/proxy/snapshot", methods=["POST"])
@@ -896,7 +899,9 @@ def shield_scoped_proxy_snapshot():
         )
         return jsonify({"status": "success", "data": res}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
 
 
 @fintech_bp.route("/shield/agreement/audit", methods=["POST"])
@@ -926,7 +931,9 @@ def shield_audit_loan_agreement():
             201,
         )
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
 
 
 @fintech_bp.route("/shield/disclosure/sign", methods=["POST"])
@@ -952,7 +959,9 @@ def shield_sign_disclosure():
             200,
         )
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
 
 
 @fintech_bp.route("/shield/escrow/disburse", methods=["POST"])
@@ -968,7 +977,9 @@ def shield_disburse_escrow():
         )
         return jsonify({"status": "success", "data": res}), 200
     except ShieldSecurityError as exc:
-        return _envelope_error(exc.message, code=exc.status_code, error_code=exc.code)
+        return _envelope_error(
+            exc.message, code=exc.status_code, error_code=exc.code
+        )
 
 
 # =============================================================================
