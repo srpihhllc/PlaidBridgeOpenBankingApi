@@ -1,0 +1,37 @@
+
+title = "PlaidBridgeOpenBankingApi gitleaks config"
+
+
+
+[extend]
+
+useDefault = true
+
+
+
+[[allowlists]]
+
+description = "CI and unit-test sentinel keys"
+
+paths = [
+
+  '''^app/tests/''',
+
+  '''^\.github/workflows/''',
+
+]
+
+
+
+[[allowlists]]
+
+description = "Non-secret password reset salt literal"
+
+regexTarget = "line"
+
+regexes = [
+
+  '''password-reset-salt''',
+
+]
+
