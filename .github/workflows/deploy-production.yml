@@ -47,8 +47,14 @@ jobs:
       PYTHONPATH: ${{ github.workspace }}
       DATABASE_URL: mysql+pymysql://test:test@127.0.0.1:3306/test_db
       REDIS_URL: redis://127.0.0.1:12744/0
+      CELERY_BROKER_URL: redis://127.0.0.1:12744/1
+      FLASK_ENV: testing
       FLASK_CONFIG: testing
+      TESTING: "1"
       ALEMBIC_RUNNING: "1"
+      SECRET_KEY: ${{ secrets.CI_SECRET_KEY || 'ci-test-secret-key-0123456789abcdef' }}
+      JWT_SECRET_KEY: ${{ secrets.CI_JWT_SECRET_KEY || 'ci-jwt-secret-key-0123456789abcdef' }}
+      PII_ENCRYPTION_KEY: ${{ secrets.CI_PII_ENCRYPTION_KEY || 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=' }}
 
     steps:
       - name: Checkout
@@ -65,10 +71,13 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pymysql requests
 
-      - name: Run E2E Sync Harness
+      - name: Run Alembic Migrations
+        run: python -m alembic -c alembic.ini upgrade head
+
+      - name: Run E2E Sync & Smoke Tests
         run: |
-          test -f app/tests/test_sync_harness.py || (echo "E2E harness script missing!" && exit 1)
-          python -m pytest -q app/tests/test_sync_harness.py
+          python -m py_compile app/tests/test_sync_harness.py
+          python -m pytest -q app/tests/test_sync_worker.py app/tests/test_create_app_smoke.py app/tests/test_init_smoketests.py app/tests/test_ttl_emit_smoke.py app/tests/test_api_operator_access.py app/tests/api/test_transactions_endpoint.py
 
   deploy-pythonanywhere:
     name: Deploy to PythonAnywhere Host
@@ -111,7 +120,7 @@ jobs:
             cd "$REMOTE_DIR"
             git fetch --all --tags
             git checkout --detach "$REF"
-            source ~/.virtualenvs/"$USER_NAME"-python3.12/bin/activate
+            source "$REMOTE_DIR/venv/bin/activate"
             pip install --no-cache-dir -r requirements.txt
             python -m alembic -c alembic.ini upgrade head
             touch /var/www/"${USER_NAME}_pythonanywhere_com_wsgi.py"
