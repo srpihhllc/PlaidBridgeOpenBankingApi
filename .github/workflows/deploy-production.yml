@@ -3,6 +3,7 @@ name: Production Deployment Pipeline
 on:
   push:
     branches:
+      - fix/restore-dummy-test-routes
       - main
     tags:
       - 'v*.*.*'
@@ -72,7 +73,7 @@ jobs:
   deploy-pythonanywhere:
     name: Deploy to PythonAnywhere Host
     needs: e2e-sync-tests
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/fix/restore-dummy-test-routes' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: production
 
