@@ -61,6 +61,8 @@ def _get_utc_timestamp() -> str:
 
 
 def _normalize_redis_uri(uri: str) -> tuple[str, bool]:
+    if uri.startswith("unix://"):
+        return uri, False
     if not uri:
         return uri, False
 

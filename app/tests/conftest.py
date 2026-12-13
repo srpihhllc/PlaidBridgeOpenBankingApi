@@ -180,6 +180,22 @@ def mock_global_ttl_emit():
         yield mock_emit
 
 
+@pytest.fixture(autouse=True)
+def preserve_app_config(request):
+    """Snapshot and restore session-scoped app.config across tests."""
+    if "app" not in request.fixturenames:
+        yield
+        return
+
+    application = request.getfixturevalue("app")
+    snapshot = dict(application.config)
+    try:
+        yield
+    finally:
+        application.config.clear()
+        application.config.update(snapshot)
+
+
 # =============================================================================
 # CORE APPLICATION & DATABASE FIXTURES
 # =============================================================================
@@ -506,6 +522,15 @@ def client(app):
                 _reseed_admin(app)
             except Exception:
                 _db.session.rollback()
+            finally:
+                _db.session.remove()
+
+    try:
+        _db.session.rollback()
+        _db.session.expunge_all()
+        _db.session.remove()
+    except Exception:
+        pass
 
 
 @pytest.fixture

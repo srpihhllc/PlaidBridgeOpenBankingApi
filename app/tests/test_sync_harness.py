@@ -237,12 +237,13 @@ def query_db_for_transactions(
             else filter_col
         )
 
-        sql = f"""
-            SELECT * FROM transactions
-            WHERE account_id = %s AND {filter_col} >= %s
-            ORDER BY {order_col} DESC
-            LIMIT 100
-        """
+        if not (filter_col.isidentifier() and order_col.isidentifier()):
+            raise ValueError(f"Bad col: {filter_col!r}/{order_col!r}")
+        sql = (
+            "SELECT * FROM transactions "
+            f"WHERE account_id = %s AND {filter_col} >= %s "  # nosec B608
+            f"ORDER BY {order_col} DESC LIMIT 100"  # nosec B608
+        )
 
         cur.execute(sql, (account_id, threshold.strftime("%Y-%m-%d %H:%M:%S")))
         rows = cur.fetchall()

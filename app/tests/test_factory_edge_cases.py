@@ -223,7 +223,7 @@ def test_route_hygiene_and_duplication_handling():
         methods=["GET"],
     )
 
-    @app.route("/tmp_path", methods=["GET"])
+    @app.route("/tmp_path", methods=["GET"])  # nosec B108
     def temp_rule():
         return jsonify({"rule": "tmp"})
 

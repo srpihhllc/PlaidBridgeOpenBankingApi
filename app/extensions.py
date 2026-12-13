@@ -167,8 +167,8 @@ def _get_limiter_storage_uri(app: Any, redis_enabled: bool) -> str:
         return "memory://"
 
     configured_uri = (
-        os.getenv("REDIS_URL")
-        or os.getenv("REDIS_STORAGE_URI")
+        os.getenv("REDIS_STORAGE_URI")
+        or os.getenv("REDIS_URL")
         or app.config.get("RATELIMIT_STORAGE_URI")
     )
 

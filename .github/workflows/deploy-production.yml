@@ -43,7 +43,7 @@ jobs:
           --health-retries=5
 
     env:
-      PYTHONPATH: ${{ github.workspace }}/PlaidBridgeOpenBankingApi:${{ github.workspace }}
+      PYTHONPATH: ${{ github.workspace }}
       DATABASE_URL: mysql+pymysql://test:test@127.0.0.1:3306/test_db
       REDIS_URL: redis://127.0.0.1:12744/0
       FLASK_CONFIG: testing
@@ -66,8 +66,8 @@ jobs:
 
       - name: Run E2E Sync Harness
         run: |
-          test -f tests/e2e/test_sync_harness.py || (echo "E2E harness script missing!" && exit 1)
-          python -m pytest -q tests/e2e/test_sync_harness.py
+          test -f app/tests/test_sync_harness.py || (echo "E2E harness script missing!" && exit 1)
+          python -m pytest -q app/tests/test_sync_harness.py
 
   deploy-pythonanywhere:
     name: Deploy to PythonAnywhere Host
@@ -127,7 +127,7 @@ jobs:
         run: |
           echo "Waiting 15s for PythonAnywhere WSGI worker reload..."
           sleep 15
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://${PA_USER}.pythonanywhere.com/health")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://${PA_USER}.pythonanywhere.com/healthz")
           if [ "$STATUS" = "200" ]; then
             echo "✅ Deployment succeeded. Health endpoint returned status 200."
           else

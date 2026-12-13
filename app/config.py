@@ -10,13 +10,12 @@ import os
 import urllib.parse
 from pathlib import Path
 
-from dotenv import load_dotenv
+from app.env_loader import load_env
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _DOTENV_PATH = _PROJECT_ROOT / ".env"
 
-if _DOTENV_PATH.is_file():
-    load_dotenv(_DOTENV_PATH, override=False)
+load_env()
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +49,11 @@ def _ensure_redis_url(url: str | None) -> str | None:
             "Redis URL omits username; inserting the default username."
         )
         return url.replace("redis://:", "redis://default:", 1)
-    if url.startswith("redis://:"):
+    if url.startswith("rediss://:"):
         logger.warning(
             "Redis TLS URL omits username; inserting the default username."
         )
-        return url.replace("redis://:", "redis://default:", 1)
+        return url.replace("rediss://:", "rediss://default:", 1)
     return url
 
 
@@ -72,6 +71,13 @@ _SYSTEM_OPERATOR_ID = os.getenv("SYSTEM_OPERATOR_ID", "TERENCE_CORTEX_PRIME")
 _SYSTEM_OPERATOR_ENABLED = as_bool(
     os.getenv("SYSTEM_OPERATOR_ENABLED", "True"),
     default=True,
+)
+_OPERATOR_MODE_KEY = _clean_env_string(
+    "OPERATOR_MODE_KEY",
+    "TERENCE_CORTEX_PRIME_MODE",
+)
+_DEFAULT_OPERATOR_TTL_SECONDS = int(
+    os.getenv("DEFAULT_OPERATOR_TTL_SECONDS", "900")
 )
 
 # Polsia integration
@@ -105,7 +111,7 @@ else:
         "sqlite:///:memory:",
     )
 
-# Redis settings. Either redis:// or redis:// is accepted here.
+# Redis settings. Either redis:// or rediss:// is accepted here.
 _RAW_REDIS_URL = _clean_env_string("REDIS_URL") or _clean_env_string(
     "REDIS_STORAGE_URI"
 )
@@ -119,11 +125,21 @@ _CELERY_BROKER_URL = _ensure_redis_url(
 _REDIS_SOCKET_TIMEOUT = int(os.getenv("REDIS_SOCKET_TIMEOUT", "15"))
 _BLPOP_TIMEOUT = int(os.getenv("BLPOP_TIMEOUT", "5"))
 
-# Plaid and webhook configuration. Exposed as config attributes so application
-# code can read them without accessing os.environ directly.
+# Plaid and webhook configuration.
+_PLAID_ENV_URLS = {
+    "sandbox": "https://sandbox.plaid.com",
+    "development": "https://development.plaid.com",
+    "production": "https://production.plaid.com",
+}
 _PLAID_CLIENT_ID = _clean_env_string("PLAID_CLIENT_ID")
 _PLAID_SECRET = _clean_env_string("PLAID_SECRET")
 _PLAID_ENV = _clean_env_string("PLAID_ENV", "production")
+_PLAID_API_BASE_URL = _clean_env_string(
+    "PLAID_API_BASE_URL"
+) or _PLAID_ENV_URLS.get(
+    (_PLAID_ENV or "production").lower(),
+    "https://production.plaid.com",
+)
 _PLAID_ENCRYPTION_KEY = _clean_env_string("PLAID_ENCRYPTION_KEY")
 _PLAID_ENCRYPTION_KEYS = _clean_env_string("PLAID_ENCRYPTION_KEYS")
 _PLAID_PREVIOUS_KEYS = _clean_env_string("PLAID_PREVIOUS_KEYS")
@@ -146,8 +162,13 @@ class BaseConfig:
     SECRET_KEY = _SECRET_KEY
     JWT_SECRET_KEY = _JWT_SECRET_KEY
 
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+
     SYSTEM_OPERATOR_ID = _SYSTEM_OPERATOR_ID
     SYSTEM_OPERATOR_ENABLED = _SYSTEM_OPERATOR_ENABLED
+    OPERATOR_MODE_KEY = _OPERATOR_MODE_KEY
+    DEFAULT_OPERATOR_TTL_SECONDS = _DEFAULT_OPERATOR_TTL_SECONDS
 
     POLSIA_API_KEY = _POLSIA_API_KEY
     POLSIA_BASE_URL = _POLSIA_BASE_URL
@@ -156,6 +177,7 @@ class BaseConfig:
     PLAID_CLIENT_ID = _PLAID_CLIENT_ID
     PLAID_SECRET = _PLAID_SECRET
     PLAID_ENV = _PLAID_ENV
+    PLAID_API_BASE_URL = _PLAID_API_BASE_URL
     PLAID_ENCRYPTION_KEY = _PLAID_ENCRYPTION_KEY
     PLAID_ENCRYPTION_KEYS = _PLAID_ENCRYPTION_KEYS
     PLAID_PREVIOUS_KEYS = _PLAID_PREVIOUS_KEYS
@@ -219,9 +241,9 @@ class BaseConfig:
             ("REDIS_STORAGE_URI", cls.REDIS_STORAGE_URI),
             ("CELERY_BROKER_URL", cls.CELERY_BROKER_URL),
         ):
-            if url and not url.startswith(("redis://", "redis://")):
+            if url and not url.startswith(("redis://", "rediss://")):
                 raise RuntimeError(
-                    f"{label} must begin with redis:// or redis://."
+                    f"{label} must begin with redis:// or rediss://."
                 )
 
         if cls.REDIS_SOCKET_TIMEOUT <= cls.BLPOP_TIMEOUT:
@@ -253,9 +275,14 @@ class DevelopmentConfig(BaseConfig):
     ENV = "development"
     DEBUG = True
     LOG_LEVEL = logging.DEBUG
-    REDIS_URL = _REDIS_URL or "redis://localhost:12744/0"
-    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:12744/0"
-    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:12744/0"
+    SESSION_COOKIE_SECURE = False
+    REDIS_URL = _REDIS_URL or "unix:///tmp/redis-local.sock?db=0"
+    REDIS_STORAGE_URI = (
+        _REDIS_STORAGE_URI or "unix:///tmp/redis-local.sock?db=0"
+    )
+    CELERY_BROKER_URL = (
+        _CELERY_BROKER_URL or "unix:///tmp/redis-local.sock?db=0"
+    )
 
 
 class TestingConfig(BaseConfig):
@@ -266,13 +293,19 @@ class TestingConfig(BaseConfig):
     JWT_SECRET_KEY = "test-jwt-sentinel-key"  # nosec B105
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
+    SESSION_COOKIE_SECURE = False
+    PLAID_API_BASE_URL = "https://sandbox.plaid.com"
 
     SYSTEM_OPERATOR_ID = "TERENCE_CORTEX_PRIME"
     SYSTEM_OPERATOR_ENABLED = True
 
-    REDIS_URL = _REDIS_URL or "redis://localhost:12744/0"
-    REDIS_STORAGE_URI = _REDIS_STORAGE_URI or "redis://localhost:12744/0"
-    CELERY_BROKER_URL = _CELERY_BROKER_URL or "redis://localhost:12744/0"
+    REDIS_URL = _REDIS_URL or "unix:///tmp/redis-local.sock?db=0"
+    REDIS_STORAGE_URI = (
+        _REDIS_STORAGE_URI or "unix:///tmp/redis-local.sock?db=0"
+    )
+    CELERY_BROKER_URL = (
+        _CELERY_BROKER_URL or "unix:///tmp/redis-local.sock?db=0"
+    )
     SERVER_NAME = os.getenv("TEST_SERVER_NAME", "localhost")
     PREFERRED_URL_SCHEME = os.getenv("TEST_PREFERRED_URL_SCHEME", "http")
 
@@ -281,12 +314,18 @@ class StagingConfig(BaseConfig):
     ENV = "staging"
     DEBUG = False
     LOG_LEVEL = logging.INFO
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
 
 
 class ProductionConfig(BaseConfig):
     ENV = "production"
     DEBUG = False
     LOG_LEVEL = logging.INFO
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
 
 
 CONFIG_MAP = {

@@ -315,7 +315,7 @@ def test_add_route_prune_whitelist_and_pruning_exceptions():
 
         rule_whitelisted = MockRule(
             "tmp_whitelisted_route",
-            "/tmp/white",
+            "/tmp/white",  # nosec B108
         )
         rule_tmp = MockRule("tmp_test_route", "/test")
         rule_legacy = MockRule("legacy_route", "/legacy")

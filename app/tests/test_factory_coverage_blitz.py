@@ -73,7 +73,7 @@ def test_routing_hygiene_deep_loops_and_sorting():
     app = create_app(TestingConfig)
 
     @app.route(
-        "/tmp_target_route",
+        "/tmp_target_route",  # nosec B108
         methods=["GET", "POST"],
         endpoint="tmp_target_view",
     )

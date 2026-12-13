@@ -126,3 +126,5 @@ storage/disputes/
 *.zip
 .env.bak
 storage/disputes/
+.env.development
+local_dev.db

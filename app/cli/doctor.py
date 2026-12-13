@@ -1,11 +1,13 @@
 # /home/srpihhllc/PlaidBridgeOpenBankingApi/app/cli/doctor.py
 
+from app.extensions import db
+
 import click
+
 from flask import current_app
 from flask.cli import with_appcontext
-from sqlalchemy import inspect, text
 
-from app.extensions import db
+from sqlalchemy import inspect, text
 
 
 @click.command("doctor")
@@ -43,9 +45,7 @@ def doctor():
     # 3. Database connectivity
     # ---------------------------------------------------------
     try:
-        # Use the app-bound engine so the engine is resolved for the active app
-        engine = db.get_engine(app)
-        with engine.connect() as conn:
+        with db.engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         echo("✔ Database connection OK")
     except Exception as exc:
@@ -56,8 +56,7 @@ def doctor():
     # ---------------------------------------------------------
     essential = ["users", "lenders", "bank_accounts", "bank_institutions"]
     try:
-        engine = db.get_engine(app)
-        inspector = inspect(engine)
+        inspector = inspect(db.engine)
         existing = set(inspector.get_table_names() or [])
         missing = [t for t in essential if t not in existing]
 
@@ -72,7 +71,6 @@ def doctor():
     # 5. User role sanity
     # ---------------------------------------------------------
     try:
-        # Import models inside the command to avoid import-time DB access
         from app.models import User
 
         admin = User.query.filter_by(role="admin").first()
@@ -98,7 +96,6 @@ def doctor():
     # 7. Extension initialization
     # ---------------------------------------------------------
     try:
-        # Report presence of key extensions rather than touching them at import time
         jwt_ok = bool(getattr(app, "jwt", None) or app.extensions.get("jwt"))
         lm_ok = bool(
             getattr(app, "login_manager", None)
@@ -106,7 +103,8 @@ def doctor():
         )
         limiter_ok = bool(app.extensions.get("limiter"))
         echo(
-            f"✔ Extensions initialized: jwt={jwt_ok}, login_manager={lm_ok}, limiter={limiter_ok}"
+            "✔ Extensions initialized: "
+            f"jwt={jwt_ok}, login_manager={lm_ok}, limiter={limiter_ok}"
         )
     except Exception as exc:
         echo(f"✖ Extension initialization check failed: {exc}")

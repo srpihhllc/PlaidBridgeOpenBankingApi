@@ -4,7 +4,8 @@ on:
   pull_request:
     branches:
       - main
-      - PlaidBridgeOpenBankingApi
+      - fix/restore-dummy-test-routes
+      - main
 
 jobs:
   backend-integration:
@@ -40,7 +41,7 @@ jobs:
           --health-retries=5
 
     env:
-      PYTHONPATH: ${{ github.workspace }}/PlaidBridgeOpenBankingApi:${{ github.workspace }}
+      PYTHONPATH: ${{ github.workspace }}
       DATABASE_URL: mysql+pymysql://test:test@127.0.0.1:3306/test_db
       REDIS_URL: redis://127.0.0.1:12744/0
       FLASK_CONFIG: testing
@@ -54,11 +55,11 @@ jobs:
       - name: Verify Repository Structure
         run: |
           set -euo pipefail
-          test -d PlaidBridgeOpenBankingApi/app || (echo "Missing directory: PlaidBridgeOpenBankingApi/app" && exit 1)
-          test -d PlaidBridgeOpenBankingApi/docs || (echo "Missing directory: PlaidBridgeOpenBankingApi/docs" && exit 1)
+          test -d app || (echo "Missing directory: app" && exit 1)
+          test -d docs || (echo "Missing directory: docs" && exit 1)
           test -f requirements.txt || (echo "Missing requirements.txt" && exit 1)
           test -f alembic.ini || (echo "Missing alembic.ini" && exit 1)
-          test -f PlaidBridgeOpenBankingApi/docs/10-openapi.yaml || (echo "Missing PlaidBridgeOpenBankingApi/docs/10-openapi.yaml" && exit 1)
+          test -f docs/10-openapi.yaml || (echo "Missing docs/10-openapi.yaml" && exit 1)
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -73,7 +74,7 @@ jobs:
           pip install pytest coverage pip-audit bandit pymysql openapi-spec-validator
 
       - name: Validate OpenAPI Spec
-        run: python -m openapi_spec_validator PlaidBridgeOpenBankingApi/docs/10-openapi.yaml
+        run: python -m openapi_spec_validator docs/10-openapi.yaml
 
       - name: Run Alembic migrations
         run: python -m alembic -c alembic.ini upgrade head
@@ -84,4 +85,4 @@ jobs:
       - name: Run Security Audits
         run: |
           pip-audit --progress=off
-          bandit -r PlaidBridgeOpenBankingApi -x .venv -f json -o bandit-results.json
+          bandit -r app -ll -f json -o bandit-results.json

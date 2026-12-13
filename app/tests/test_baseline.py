@@ -183,10 +183,15 @@ def test_user_foreign_key_cascades(app, table_name, column, sql, extra_params):
                 f"Skipping insertion for '{table_name}' due to DB schema mismatch: {oe}"
             )
 
-        check_exists = conn.execute(
-            sa.text(f"SELECT 1 FROM {table_name} WHERE {column} = :uid"),
-            {"uid": temp_uid},
-        ).fetchone()
+        if not (
+            all(x.isidentifier() for x in table_name.split("."))
+            and column.isidentifier()
+        ):
+            raise ValueError(f"Bad ident: {table_name}.{column}")
+        stmt = sa.text(
+            f"SELECT 1 FROM {table_name} WHERE {column} = :uid"  # nosec B608
+        )
+        check_exists = conn.execute(stmt, {"uid": temp_uid}).fetchone()
         assert (
             check_exists is not None
         ), f"Failed to insert test record into {table_name}"
@@ -195,10 +200,7 @@ def test_user_foreign_key_cascades(app, table_name, column, sql, extra_params):
         db.session.commit()
 
         conn = db.session.connection()
-        check_deleted = conn.execute(
-            sa.text(f"SELECT 1 FROM {table_name} WHERE {column} = :uid"),
-            {"uid": temp_uid},
-        ).fetchone()
+        check_deleted = conn.execute(stmt, {"uid": temp_uid}).fetchone()
         assert (
             check_deleted is None
         ), f"CASCADE FAILED: Record still exists in {table_name} after user deletion!"

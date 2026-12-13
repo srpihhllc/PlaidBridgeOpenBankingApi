@@ -46,9 +46,13 @@ def doctor_pa():
     ]
 
     print("\n📁 Table presence check:")
+    # required_tables is a hardcoded constant list defined above.
     for table in required_tables:
+        q = db.engine.dialect.identifier_preparer.quote(table)
         try:
-            db.session.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))
+            db.session.execute(
+                text(f"SELECT 1 FROM {q} LIMIT 1")  # nosec B608
+            )
             print(f"✔ {table}: OK")
         except Exception:
             print(f"✖ {table}: MISSING or unreadable")

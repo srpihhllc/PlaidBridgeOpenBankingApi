@@ -42,7 +42,9 @@ def test_routing_hygiene_and_pruner_engine():
     """
     app = create_app(TestingConfig)
 
-    @app.route("/tmp_test_cleanup_endpoint", endpoint="tmp_junk_route")
+    @app.route("/tmp_test_cleanup_endpoint",  # nosec B108
+            endpoint="tmp_junk_route",
+        )
     def tmp_junk_route():
         return jsonify({"status": "ephemeral"})
 

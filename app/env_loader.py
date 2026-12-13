@@ -1,0 +1,24 @@
+# app/env_loader.py
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+_ROOT = Path(__file__).resolve().parent.parent
+_DEV_NAMES = {"development", "dev"}
+
+
+def load_env(override: bool = False) -> Path | None:
+    name = (
+        os.environ.get("ENV_NAME") or os.environ.get("FLASK_ENV") or ""
+    ).strip().lower()
+    filename = ".env.development" if name in _DEV_NAMES else ".env"
+    path = _ROOT / filename
+    if not path.is_file():
+        if name in _DEV_NAMES:
+            raise FileNotFoundError(f"{filename} not found at {path}")
+        return None
+    load_dotenv(path, override=override)
+    return path

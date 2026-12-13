@@ -20,10 +20,14 @@ def get_pythonanywhere_cpu_quota():
     username = "srpihhllc"
     token = os.getenv("API_TOKEN")  # Uses environment variable for security
 
-    response = requests.get(
-        f"https://www.pythonanywhere.com/api/v0/user/{username}/cpu/",
-        headers={"Authorization": f"Token {token}"},
-    )
+    try:
+        response = requests.get(
+            f"https://www.pythonanywhere.com/api/v0/user/{username}/cpu/",
+            headers={"Authorization": f"Token {token}"},
+            timeout=(5, 15),
+        )
+    except requests.RequestException as exc:
+        return {"error": str(exc)}
 
     if response.status_code == 200:
         return response.json()
