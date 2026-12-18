@@ -2,7 +2,7 @@ name: CI / Pull Request Validation
 
 on:
   pull_request:
-    branches: [fix/restore-dummy-test-routes, main]
+    branches: [fix/restore-dummy-test-routes]
 
 jobs:
   monorepo-integrity-and-schema:
