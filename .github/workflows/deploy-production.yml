@@ -1,13 +1,12 @@
 name: Production Deployment Pipeline
-
 on:
   push:
     branches:
       - fix/restore-dummy-test-routes
-      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+
 
 env:
   PYTHON_VERSION: '3.12'
