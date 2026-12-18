@@ -9,10 +9,13 @@ on:
   push:
     branches:
       - fix/restore-dummy-test-routes
-      - main
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy-docs:
