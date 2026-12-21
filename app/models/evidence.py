@@ -264,7 +264,8 @@ class EvidenceBundle(Model):
     claims = db.relationship(
         "EvidenceClaim",
         back_populates="bundle",
-        cascade="all, delete-orphan",
+        cascade="save-update, merge",
+        passive_deletes="all",
         order_by="EvidenceClaim.created_at",
     )
 
@@ -399,7 +400,7 @@ class EvidenceClaim(Model):
         db.String(36),
         db.ForeignKey(
             "evidence_bundles.id",
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
         nullable=False,
         index=True,
