@@ -9,7 +9,7 @@ from collections import defaultdict
 
 import pytest
 
-EXPECTED_TOTAL_URL_RULES = 327
+EXPECTED_TOTAL_URL_RULES = 330
 
 
 EXPECTED_BLUEPRINT_RULE_COUNTS = {
@@ -18,15 +18,18 @@ EXPECTED_BLUEPRINT_RULE_COUNTS = {
     "admin_ui": 51,
     "api": 20,
     "api_v1": 16,
+    "artifact_explorer_tile_bp": 1,
     "auth": 22,
     "banking": 19,
     "cfpb": 2,
+    "claim_audit_tile_bp": 1,
     "cockpit_bp": 1,
     "compat": 4,
     "debug": 5,
     "diagnostics": 6,
     "drilldown": 1,
     "email": 2,
+    "evidence_bundle_tile_bp": 1,
     "fintech_bp": 24,
     "flasgger": 5,
     "grants": 2,

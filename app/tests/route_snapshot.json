@@ -1641,6 +1641,27 @@
     "endpoint": "cockpit_bp.telemetry_dashboard"
   },
   {
+    "rule": "/cockpit/tiles/artifact_explorer/",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "artifact_explorer_tile_bp.artifact_explorer_tile"
+  },
+  {
+    "rule": "/cockpit/tiles/claim_audit/",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "claim_audit_tile_bp.claim_audit_tile"
+  },
+  {
+    "rule": "/cockpit/tiles/evidence_bundles/",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "evidence_bundle_tile_bp.evidence_bundle_tile"
+  },
+  {
     "rule": "/cockpit/tiles/lender_risk/",
     "methods": [
       "GET"
