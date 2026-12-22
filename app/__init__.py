@@ -370,6 +370,10 @@ def _register_error_handlers(flask_app: Flask) -> None:
 # =============================================================================
 def _ensure_db_tables(flask_app: Flask) -> None:
     """Deterministic DB initialization ensuring essential tables exist."""
+    if os.getenv("ALEMBIC_RUNNING", "0") == "1":
+        _logger.debug("ALEMBIC_RUNNING=1; skipping db.create_all()")
+        return
+
     if flask_app.config.get("TESTING"):
         try:
             importlib.import_module("app.models")
@@ -391,9 +395,6 @@ def _ensure_db_tables(flask_app: Flask) -> None:
     if essential.issubset(existing):
         return
 
-    if os.getenv("ALEMBIC_RUNNING", "0") == "1":
-        _logger.debug("ALEMBIC_RUNNING=1; skipping db.create_all()")
-        return
 
     try:
         importlib.import_module("app.models")
