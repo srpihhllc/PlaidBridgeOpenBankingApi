@@ -1,7 +1,7 @@
 # =============================================================================
 # FILE: app/tests/test_mfa_code.py
 # DESCRIPTION: Comprehensive unit and branch coverage tests for MFACode model.
-#              Ensures 100% coverage across lifecycle helpers, validators,
+#              Ensures full coverage across lifecycle helpers, validators,
 #              consumption semantics, TTL handlers, and database rollbacks.
 # =============================================================================
 
@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
@@ -27,11 +28,6 @@ def test_user(app):
 
         yield user
 
-        # Cleanup routine: purge child MFA records before deleting parent user
-        # to prevent NOT NULL foreign key constraint errors during teardown
-        # Modern SQLAlchemy 2.x bulk delete
-        from sqlalchemy import delete
-
         stmt = delete(MFACode).where(MFACode.user_id == user.id)
         db.session.execute(stmt)
         db.session.delete(user)
@@ -44,9 +40,8 @@ class TestMFACodeModel:
     # 1. LIFECYCLE CREATION & ATOMIC REPLACEMENT HOOKS
     # =========================================================================
     def test_create_or_replace_new_and_existing(self, app, test_user):
-        """Should overwrite any pre-existing MFA codes within the same transaction block."""
+        """Should delete all pre-existing MFA codes for a user and insert the new one."""
         with app.app_context():
-            # Establish original token entry with an active commit
             mfa1 = MFACode.create_or_replace(
                 user_id=test_user.id,
                 code="111111",
@@ -56,7 +51,15 @@ class TestMFACodeModel:
             assert mfa1.id is not None
             assert mfa1.code == "111111"
 
-            # Replace existing entry with flush-only option
+            # Insert a second row directly to verify bulk replacement removes all stale rows
+            extra = MFACode(
+                user_id=test_user.id,
+                code="000000",
+                expires_at=datetime.now(timezone.utc) + timedelta(seconds=300),
+            )
+            db.session.add(extra)
+            db.session.commit()
+
             mfa2 = MFACode.create_or_replace(
                 user_id=test_user.id,
                 code="222222",
@@ -66,7 +69,13 @@ class TestMFACodeModel:
             assert mfa2.code == "222222"
             db.session.commit()
 
-            # Assert target replacement and state tracking
+            count = db.session.scalar(
+                select(func.count())
+                .select_from(MFACode)
+                .filter_by(user_id=test_user.id)
+            )
+            assert count == 1
+
             active = MFACode.get_active_for_user(test_user.id)
             assert active is not None
             assert active.id == mfa2.id
@@ -89,10 +98,8 @@ class TestMFACodeModel:
     def test_get_active_for_user_none_or_expired(self, app, test_user):
         """Should return None cleanly if a code is absent or has crossed its expiration window."""
         with app.app_context():
-            # Condition A: No token record mapped
             assert MFACode.get_active_for_user(test_user.id) is None
 
-            # Condition B: Stale token present in database
             past_time = datetime.now(timezone.utc) - timedelta(seconds=10)
             mfa = MFACode(
                 user_id=test_user.id, code="123456", expires_at=past_time
@@ -106,30 +113,37 @@ class TestMFACodeModel:
     # 2. VALIDATION & TIMEZONE SECTOR BOUNDARIES
     # =========================================================================
     def test_is_valid_and_time_remaining_edge_cases(self, app, test_user):
-        """Should process naive and timezone-aware expirations identically without breaking."""
+        """Should handle null expiry, lockout cap, and naive/aware expirations."""
         with app.app_context():
-            # Defensive branch: Null expiry mapping
             mfa_none = MFACode(
                 user_id=test_user.id, code="123456", expires_at=None
             )
             assert mfa_none.is_valid() is False
             assert mfa_none.time_remaining() == 0
 
-            # Structural branch: Naive UTC tracking
-            future_naive = datetime.now(timezone.utc) + timedelta(seconds=100)
+            future_naive = datetime.now(timezone.utc).replace(
+                tzinfo=None
+            ) + timedelta(seconds=100)
             mfa_naive = MFACode(
                 user_id=test_user.id, code="123456", expires_at=future_naive
             )
             assert mfa_naive.is_valid() is True
             assert mfa_naive.time_remaining() > 0
 
-            # Structural branch: Aware UTC tracking (covers expires.tzinfo branch evaluation)
             future_aware = datetime.now(timezone.utc) + timedelta(seconds=200)
             mfa_aware = MFACode(
                 user_id=test_user.id, code="123456", expires_at=future_aware
             )
             assert mfa_aware.is_valid() is True
             assert mfa_aware.time_remaining() > 0
+
+            mfa_locked = MFACode(
+                user_id=test_user.id,
+                code="123456",
+                expires_at=future_aware,
+                fail_count=10,
+            )
+            assert mfa_locked.is_valid(max_failures=10) is False
 
     # =========================================================================
     # 3. CONSUMPTION, PENALIZATION & FAILURE TRACKING
@@ -141,15 +155,12 @@ class TestMFACodeModel:
                 user_id=test_user.id, code="123456", commit=True
             )
 
-            # Execution using commit=False
             mfa.increment_fail(commit=False)
             assert mfa.fail_count == 1
 
-            # Execution using commit=True
             mfa.increment_fail(commit=True)
             assert mfa.fail_count == 2
 
-            # Error handling path
             with patch.object(
                 db.session,
                 "commit",
@@ -174,9 +185,8 @@ class TestMFACodeModel:
                     mfa.consume(commit=True)
 
     def test_validate_and_consume_lifecycle(self, app, test_user):
-        """Validate structural behavior across match, mismatch, expiry, and automated lockouts."""
+        """Validate behavior across match, mismatch, expiry, and automated lockouts."""
         with app.app_context():
-            # 1. Immediate exit on invalid/expired record
             past_time = datetime.now(timezone.utc) - timedelta(seconds=10)
             mfa_expired = MFACode(
                 user_id=test_user.id, code="123456", expires_at=past_time
@@ -185,7 +195,6 @@ class TestMFACodeModel:
             db.session.commit()
             assert mfa_expired.validate_and_consume("123456") is False
 
-            # 2. Resiliency on invalid records with failing database session
             mfa_expired_err = MFACode(
                 user_id=test_user.id, code="123456", expires_at=past_time
             )
@@ -198,13 +207,11 @@ class TestMFACodeModel:
             ):
                 assert mfa_expired_err.validate_and_consume("123456") is False
 
-            # 3. Successful identification and immediate consumption
             mfa_valid = MFACode.create_or_replace(
                 user_id=test_user.id, code="654321"
             )
             assert mfa_valid.validate_and_consume("654321") is True
 
-            # 4. Standard verification mismatch penalty
             mfa_mismatch = MFACode.create_or_replace(
                 user_id=test_user.id, code="abcdef"
             )
@@ -214,15 +221,12 @@ class TestMFACodeModel:
             )
             assert mfa_mismatch.fail_count == 1
 
-            # 5. Lockout threshold reached (automated row purge)
             assert (
                 mfa_mismatch.validate_and_consume("wrong_code", max_failures=2)
                 is False
             )
-            # Modern SQLAlchemy 2.x lookup
             assert db.session.get(MFACode, mfa_mismatch.id) is None
 
-            # 6. Lockout purge routine under failing database transaction
             mfa_lockout_err = MFACode.create_or_replace(
                 user_id=test_user.id, code="999999"
             )
@@ -246,11 +250,7 @@ class TestMFACodeModel:
     def test_purge_expired_time_thresholds(self, app, test_user):
         """Verify systemic record cleanups adhere to strict delta windows."""
         with app.app_context():
-            # Clear layout records for explicit validation
-            from sqlalchemy import delete
-
-            stmt = delete(MFACode)
-            db.session.execute(stmt)
+            db.session.execute(delete(MFACode))
             db.session.commit()
 
             now = datetime.now(timezone.utc)
@@ -272,14 +272,8 @@ class TestMFACodeModel:
             db.session.add_all([mfa_stale, mfa_recent, mfa_active])
             db.session.commit()
 
-            # Purge with restrictive 'older_than_seconds' argument
             assert MFACode.purge_expired(older_than_seconds=300) == 1
-
-            # Purge all remaining expired entries
             assert MFACode.purge_expired() == 1
-
-            # Active tracking code remains preserved
-            from sqlalchemy import func, select
 
             stmt = (
                 select(func.count())
@@ -288,7 +282,6 @@ class TestMFACodeModel:
             )
             assert db.session.scalar(stmt) == 1
 
-            # Core engine exception coverage
             with patch.object(
                 db.session,
                 "execute",
@@ -298,7 +291,7 @@ class TestMFACodeModel:
                     MFACode.purge_expired()
 
     def test_serialization_and_string_representation(self, app, test_user):
-        """Assert dictionary formatting and string summaries produce expected schemas."""
+        """Assert summaries omit plaintext codes and expose expected metadata."""
         with app.app_context():
             mfa = MFACode.create_or_replace(
                 user_id=test_user.id, code="987654"
@@ -306,10 +299,13 @@ class TestMFACodeModel:
 
             summary = MFACode.list_for_user(test_user.id)
             assert len(summary) == 1
-            assert summary[0]["code"] == "987654"
+            assert "code" not in summary[0]
+            assert summary[0]["fail_count"] == 0
+            assert "time_remaining" in summary[0]
 
             payload = mfa.to_dict()
             assert payload["user_id"] == test_user.id
+            assert "code" not in payload
             assert "time_remaining" in payload
 
             repr_string = repr(mfa)

@@ -1,7 +1,7 @@
 # =============================================================================
 # FILE: app/services/tradeline_service.py
 # DESCRIPTION: Service layer for tradeline operations. Provides retrieval
-#              and update helpers for tradeline records. Cockpit‑grade with
+#              and update helpers for tradeline records. Cockpit-grade with
 #              error handling, logging, and DB safety.
 # =============================================================================
 
@@ -11,6 +11,16 @@ from typing import Any
 from app.models import Tradeline, db
 
 logger = logging.getLogger(__name__)
+
+ALLOWED_TRADELINE_FIELDS = frozenset({
+    "vendor_name",
+    "tradeline_type",
+    "credit_limit",
+    "annual_fee",
+    "reports_to",
+    "terms_url",
+    "status",
+})
 
 
 def get_tradeline_details(tradeline_id: int) -> dict[str, Any] | None:
@@ -34,14 +44,13 @@ def get_tradeline_details(tradeline_id: int) -> dict[str, Any] | None:
         return {
             "id": tradeline.id,
             "user_id": tradeline.user_id,
-            "account_number": getattr(tradeline, "account_number", None),
-            "balance": getattr(tradeline, "balance", 0.0),
-            "status": getattr(tradeline, "status", "unknown"),
-            "opened_date": (
-                tradeline.opened_date.isoformat()
-                if getattr(tradeline, "opened_date", None)
-                else None
-            ),
+            "vendor_name": tradeline.vendor_name,
+            "tradeline_type": tradeline.tradeline_type,
+            "credit_limit": tradeline.credit_limit,
+            "annual_fee": tradeline.annual_fee,
+            "reports_to": tradeline.reports_to,
+            "terms_url": tradeline.terms_url,
+            "status": tradeline.status,
         }
     except Exception as e:
         logger.error(
@@ -51,13 +60,18 @@ def get_tradeline_details(tradeline_id: int) -> dict[str, Any] | None:
         return None
 
 
-def update_tradeline(tradeline_id: int, updates: dict[str, Any]) -> bool:
+def update_tradeline(
+    tradeline_id: int,
+    updates: dict[str, Any],
+    owner_user_id: str | None = None,
+) -> bool:
     """
-    Update a tradeline record with provided fields.
+    Update a tradeline record with allowlisted fields only.
 
     Args:
         tradeline_id (int): The ID of the tradeline to update.
         updates (dict): Dictionary of fields to update.
+        owner_user_id (str | None): Optional user ID to enforce ownership.
 
     Returns:
         bool: True if update succeeded, False otherwise.
@@ -70,11 +84,18 @@ def update_tradeline(tradeline_id: int, updates: dict[str, Any]) -> bool:
             )
             return False
 
+        if owner_user_id is not None and str(tradeline.user_id) != str(owner_user_id):
+            logger.warning(
+                f"[update_tradeline] Unauthorized update attempt on tradeline "
+                f"{tradeline_id} by user {owner_user_id}."
+            )
+            return False
+
         updated_fields = []
         ignored_fields = []
 
         for field, value in updates.items():
-            if hasattr(tradeline, field):
+            if field in ALLOWED_TRADELINE_FIELDS:
                 setattr(tradeline, field, value)
                 updated_fields.append(field)
             else:

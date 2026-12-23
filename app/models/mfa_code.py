@@ -60,12 +60,12 @@ class MFACode(db.Model):
         ttl_seconds: int = 600,
         commit: bool = True,
     ) -> MFACode:
-        """Replace a user's existing code and create a new one."""
+        """Delete all existing codes for a user and create a new one."""
         try:
-            existing = cls.query.filter_by(user_id=user_id).first()
-            if existing:
-                db.session.delete(existing)
-                db.session.flush()
+            cls.query.filter_by(user_id=user_id).delete(
+                synchronize_session=False
+            )
+            db.session.flush()
 
             now = _get_naive_utc_now()
             obj = cls(
@@ -104,8 +104,11 @@ class MFACode(db.Model):
         )
         return cast(MFACode | None, result)
 
-    def is_valid(self) -> bool:
-        """Return whether the code has not expired."""
+    def is_valid(self, max_failures: int = 10) -> bool:
+        """Return whether the code is unexpired and below the failure limit."""
+        if (self.fail_count or 0) >= max_failures:
+            return False
+
         expires = self.expires_at
         if expires is None:
             return False
@@ -172,14 +175,14 @@ class MFACode(db.Model):
         max_failures: int = 10,
     ) -> bool:
         """Validate the submitted code, consume it on success, and track failures."""
-        if not self.is_valid():
+        if not self.is_valid(max_failures=max_failures):
             try:
                 db.session.delete(self)
                 db.session.commit()
             except SQLAlchemyError:
                 db.session.rollback()
                 logger.exception(
-                    "Failed to delete expired MFACode id=%s",
+                    "Failed to delete expired or locked-out MFACode id=%s",
                     getattr(self, "id", None),
                 )
             return False
@@ -230,7 +233,7 @@ class MFACode(db.Model):
 
     @classmethod
     def list_for_user(cls, user_id: str) -> list[dict[str, Any]]:
-        """Return serializable summaries of a user's MFA code rows."""
+        """Return serializable summaries without exposing plaintext MFA codes."""
         rows = (
             cls.query.filter_by(user_id=user_id)
             .order_by(cls.created_at.desc())
@@ -239,7 +242,6 @@ class MFACode(db.Model):
         return [
             {
                 "id": row.id,
-                "code": row.code,
                 "created_at": (
                     row.created_at.isoformat() if row.created_at else None
                 ),
