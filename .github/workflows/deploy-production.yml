@@ -71,7 +71,21 @@ jobs:
           pip install pytest pymysql requests
 
       - name: Run Alembic Migrations
-        run: python -m alembic -c alembic.ini upgrade head
+        run: |
+          # The initial revision is a no-op for an existing legacy schema.
+          docker exec -i -e MYSQL_PWD=test ${{ job.services.mysql.id }} \
+            mysql -h 127.0.0.1 -u test test_db <<'SQL'
+          CREATE TABLE users (
+            id VARCHAR(36) NOT NULL PRIMARY KEY,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE TABLE transactions (
+            id VARCHAR(36) NOT NULL PRIMARY KEY,
+            user_id VARCHAR(36) NOT NULL
+          );
+          SQL
+          python -m alembic -c alembic.ini -x "db_url=$DATABASE_URL" upgrade head
 
       - name: Run E2E Sync & Smoke Tests
         run: |
