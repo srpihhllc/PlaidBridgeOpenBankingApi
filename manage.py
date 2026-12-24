@@ -18,8 +18,9 @@ import click
 from flask.cli import FlaskGroup, with_appcontext
 
 if any(arg in {"test", "ci", "check"} for arg in sys.argv[1:]):
-    os.environ.setdefault("FLASK_CONFIG", "testing")
-    os.environ.setdefault("ENV_NAME", "testing")
+    os.environ["FLASK_CONFIG"] = "testing"
+    os.environ["ENV_NAME"] = "testing"
+    os.environ["FLASK_ENV"] = "testing"
 
 from app import create_app
 from app.cli.doctor import doctor
@@ -27,7 +28,7 @@ from app.cli.doctor_pa import doctor_pa
 from app.cli_commands.basic_commands import init_db
 
 # Authoritative factory injection (automatically attaches Flask-Migrate 'db' group)
-cli = FlaskGroup(create_app=create_app)
+cli = FlaskGroup(create_app=create_app, load_dotenv=False)
 
 # -----------------------------------------------------------------------------
 # Explicitly Registered Executive Commands

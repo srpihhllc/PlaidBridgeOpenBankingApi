@@ -1,11 +1,11 @@
 # app/cli/redis_inspect.py
 
 import click
-from dotenv import load_dotenv
+from app.env_loader import load_env
 
 from app.utils.redis_utils import get_redis_client
 
-load_dotenv()
+load_env()
 
 
 @click.command("view-lockouts")

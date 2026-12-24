@@ -32,7 +32,7 @@ from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 
 # Load environment variables from .env before top-level constants evaluate
-load_dotenv()
+# load_dotenv()  # isolated via app.env_loader
 
 MODE = os.getenv("MODE", "local").lower()  # "local" or "pa"
 

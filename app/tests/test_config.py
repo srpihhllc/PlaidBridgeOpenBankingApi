@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 
 # Always load .env for consistency across dev, test, and prod
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-load_dotenv(os.path.join(_PROJECT_ROOT, ".env"))
+# load_dotenv(os.path.join(_PROJECT_ROOT, ".env"))  # isolated via app.env_loader
 
 
 def as_bool(value: str | None, default: bool = False) -> bool:
