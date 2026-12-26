@@ -245,28 +245,28 @@
     "endpoint": "admin_ui.admin_cortex"
   },
   {
-    "rule": "/admin/dispute_logs/",
+    "rule": "/admin/dispute_logs/<int:user_id>",
     "methods": [
       "GET"
     ],
     "endpoint": "admin.view_dispute_logs"
   },
   {
-    "rule": "/admin/dispute_logs/",
+    "rule": "/admin/dispute_logs/<int:user_id>",
     "methods": [
       "GET"
     ],
     "endpoint": "admin_ui.view_dispute_logs"
   },
   {
-    "rule": "/admin/export_trace/",
+    "rule": "/admin/export_trace/<trace_id>",
     "methods": [
       "GET"
     ],
     "endpoint": "admin.export_trace"
   },
   {
-    "rule": "/admin/export_trace/",
+    "rule": "/admin/export_trace/<trace_id>",
     "methods": [
       "GET"
     ],
@@ -385,14 +385,14 @@
     "endpoint": "admin_ui.process_payment"
   },
   {
-    "rule": "/admin/preview_letter/",
+    "rule": "/admin/preview_letter/<int:log_id>",
     "methods": [
       "GET"
     ],
     "endpoint": "admin.preview_letter"
   },
   {
-    "rule": "/admin/preview_letter/",
+    "rule": "/admin/preview_letter/<int:log_id>",
     "methods": [
       "GET"
     ],
@@ -525,14 +525,14 @@
     "endpoint": "admin_ui.system_map"
   },
   {
-    "rule": "/admin/t/",
+    "rule": "/admin/t/<path:tpl>",
     "methods": [
       "GET"
     ],
     "endpoint": "admin.render_admin_template"
   },
   {
-    "rule": "/admin/t/",
+    "rule": "/admin/t/<path:tpl>",
     "methods": [
       "GET"
     ],
