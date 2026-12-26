@@ -25,6 +25,7 @@ if any(arg in {"test", "ci", "check"} for arg in sys.argv[1:]):
 from app import create_app
 from app.cli.doctor import doctor
 from app.cli.doctor_pa import doctor_pa
+from app.cli.guards import require_non_production
 from app.cli_commands.basic_commands import init_db
 
 # Authoritative factory injection (automatically attaches Flask-Migrate 'db' group)
@@ -250,8 +251,10 @@ def migrate_rollback():
 
 
 @cli.command("initdb")
+@with_appcontext
 def init_database():
     """Drop, recreate, and migrate the database."""
+    require_non_production()
     click.secho(
         "\n[!] Dropping and recreating database...", fg="yellow", bold=True
     )
@@ -384,12 +387,13 @@ def check_operator(seed: bool, password: str | None):
     if not user:
         click.secho("❌ No operator/admin user record found in DB.", fg="red", bold=True)
         if seed:
+            require_non_production()
+            op_pass = current_app.config.get("OPERATOR_PASSWORD") or os.getenv("OPERATOR_PASSWORD")
+            if not op_pass:
+                raise click.ClickException(
+                    "❌ ERROR: OPERATOR_PASSWORD must be set in config or environment to seed."
+                )
             click.secho("\n[+] Auto-seeding operator user ('terence')...", fg="yellow")
-            op_pass = (
-                current_app.config.get("OPERATOR_PASSWORD")
-                or os.getenv("OPERATOR_PASSWORD")
-                or "ChangeMe123!"
-            )
             user = User(
                 username="terence",
                 email="terence@plaidbridge.internal",

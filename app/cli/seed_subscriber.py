@@ -3,14 +3,13 @@
 # DESCRIPTION: Production-aligned seeder matching route authentication schema.
 # =============================================================================
 
-# FILE: app/cli/seed_subscriber.py
-
 import os
 
 import click
 from flask.cli import with_appcontext
 from sqlalchemy.exc import IntegrityError
 
+from app.cli.guards import require_non_production
 from app.extensions import db
 from app.models import (
     BankAccount,
@@ -29,6 +28,7 @@ from app.models import (
 @with_appcontext
 def seed_subscriber(email, password, username, interactive):
     """Create a fully populated subscriber matching application registration requirements."""
+    require_non_production()
 
     if interactive:
         email = email or click.prompt("Subscriber email")
@@ -37,8 +37,8 @@ def seed_subscriber(email, password, username, interactive):
         )
         username = username or click.prompt("Subscriber username")
     else:
-        email = email or os.environ.get("USER_EMAIL", "subscriber@example.com")
-        password = password or os.environ.get("USER_PASSWORD", "SubscriberPass123!")
+        email = email or os.environ.get("USER_EMAIL")
+        password = password or os.environ.get("USER_PASSWORD")
         username = username or os.environ.get("USER_USERNAME", "subscriber_user")
 
     if not email or not password:
