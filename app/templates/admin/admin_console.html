@@ -80,7 +80,7 @@
 function switchPersona(role) {
   fetch("/admin/switch_identity", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token() }}" },
     body: JSON.stringify({ persona: role })
   }).then(() => location.reload());
 }

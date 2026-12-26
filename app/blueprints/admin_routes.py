@@ -287,7 +287,6 @@ def get_remote_address():
 # 5. BASIC ADMIN API ROUTES
 # =============================================================================
 @admin_api_bp.route("/switch_identity", methods=["POST"])
-@csrf.exempt
 @login_required
 @admin_required
 def admin_switch_identity():
@@ -352,7 +351,6 @@ def api_get_recent_traces():
 # FIX: @bp.route must be outermost decorator so Flask registers the route.
 # auth/csrf decorators go inside (closer to the function).
 @admin_api_bp.route("/operator_code/generate", methods=["POST"])
-@csrf.exempt
 @login_required
 @admin_required
 def operator_code_generate():
@@ -386,7 +384,6 @@ def operator_code_generate():
 
 
 @admin_api_bp.route("/operator_code/invalidate", methods=["POST"])
-@csrf.exempt
 @login_required
 @admin_required
 def operator_code_invalidate():
@@ -507,8 +504,6 @@ def _resolve_or_bootstrap_operator_user():
 @admin_api_bp.route("/operator_entry", methods=["POST"])
 
 @rate_limit_if_enabled("5/minute")
-
-@csrf.exempt
 
 def operator_entry():
 
@@ -651,49 +646,6 @@ def operator_entry():
         flash("Internal error processing ignition code.", "danger")
 
         return redirect(url_for("admin.operator_login"))
-
-    # 3. Check Redis for the Operator Key
-    key = _make_operator_key(code)
-
-    try:
-        r = get_redis_client()
-        if not r:
-            flash("Service unavailable: Redis offline.", "danger")
-            return redirect(url_for("admin.operator_login"))
-
-        # Atomic fetch-and-delete
-        raw = r.eval(LUA_GETDEL, 1, key)
-        if raw is None:
-            flash("Ignition code expired or invalid.", "danger")
-            return redirect(url_for("admin.operator_login"))
-
-        meta = (
-            json.loads(raw.decode("utf-8"))
-            if isinstance(raw, bytes)
-            else json.loads(raw)
-        )
-        ttl = meta.get("ttl", 600)
-
-        # 4. Success - Ignite Cortex Mode
-        session[OPERATOR_MODE_KEY] = True
-        session[OPERATOR_MODE_TTL_SECONDS_KEY] = ttl
-        session[OPERATOR_MODE_START_TIME_KEY] = datetime.now(
-            timezone.utc
-        ).timestamp()
-
-        _audit_emit(
-            "OPERATOR_CODE_CONSUMED", {"code_prefix": code[:4], "ttl": ttl}
-        )
-
-        # 5. Redirect straight to the Cockpit
-        flash("Cortex Operator Mode Active. Welcome.", "success")
-        return redirect(url_for("admin.admin_cockpit"))
-
-    except Exception as e:
-        logger.error(f"Operator entry crash: {e}")
-        flash("Internal error processing ignition code.", "danger")
-        return redirect(url_for("admin.operator_login"))
-
 
 # =============================================================================
 # 7. AUDIT & USER MANAGEMENT API
