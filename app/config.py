@@ -69,7 +69,7 @@ _JWT_SECRET_KEY = _clean_env_string("JWT_SECRET_KEY", "DEV_JWT_SECRET")
 # System operator settings
 _SYSTEM_OPERATOR_ID = os.getenv("SYSTEM_OPERATOR_ID", "TERENCE_CORTEX_PRIME")
 _SYSTEM_OPERATOR_ENABLED = as_bool(
-    os.getenv("SYSTEM_OPERATOR_ENABLED", "True"),
+    os.getenv("SYSTEM_OPERATOR_ENABLED", "False"),
     default=True,
 )
 _OPERATOR_MODE_KEY = _clean_env_string(
@@ -153,7 +153,7 @@ class BaseConfig:
     TESTING = False
     LOG_LEVEL = logging.INFO
     DEBUG_UI = as_bool(os.getenv("DEBUG_UI"), default=False)
-    SANDBOX_ENABLED = as_bool(os.getenv("SANDBOX_ENABLED"), default=True)
+    SANDBOX_ENABLED = as_bool(os.getenv("SANDBOX_ENABLED"), default=False)
 
     APP_NAME = _APP_NAME
     APP_VERSION = _APP_VERSION
