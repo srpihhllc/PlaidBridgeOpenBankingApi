@@ -107,7 +107,11 @@ def _mock_redis_keys() -> list[dict[str, object]]:
 @admin_bp.route("/home", endpoint="admin_home")
 def admin_index():
     """Unified Admin landing and canonical home view."""
-    if current_app.config.get("DEBUG_UI"):
+    is_admin_user = getattr(current_user, "is_authenticated", False) and getattr(
+        current_user, "is_admin", False
+    )
+
+    if current_app.config.get("DEBUG_UI") and is_admin_user:
         templates = [
             "admin_console.html",
             "cockpit/cockpit_dashboard.html",
@@ -116,9 +120,7 @@ def admin_index():
         ]
         return jsonify({"templates": templates}), 200
 
-    if getattr(current_user, "is_authenticated", False) and getattr(
-        current_user, "is_admin", False
-    ):
+    if is_admin_user:
         return render_template("admin/admin_console.html")
 
     return render_template("auth/operator_login.html")
@@ -127,20 +129,20 @@ def admin_index():
 # =============================================================================
 # Dynamic Admin Template Previewer
 # =============================================================================
-@admin_bp.route("/t/", endpoint="render_admin_template")
+@admin_bp.route("/t/<path:tpl>", endpoint="render_admin_template")
 @login_required
 @admin_required
 def render_admin_template(tpl: str):
     if not tpl.endswith(".html"):
         tpl = f"{tpl}.html"
 
-    template_dir = Path(current_app.root_path) / "templates" / "admin"
+    template_dir = (Path(current_app.root_path) / "templates" / "admin").resolve()
     target_file = (template_dir / tpl).resolve()
 
     if not target_file.is_file() or template_dir not in target_file.parents:
         abort(404)
 
-    rel_template_path = f"admin/{target_file.name}"
+    rel_template_path = f"admin/{target_file.relative_to(template_dir).as_posix()}"
     return render_template(rel_template_path, current_user=current_user)
 
 
@@ -548,7 +550,6 @@ def redis_panel():
     )
 
 
-
 @admin_bp.route("/schema_diagram")
 @login_required
 @admin_required
@@ -842,7 +843,7 @@ def trace_viewer():
     )
 
 
-@admin_bp.route("/export_trace/")
+@admin_bp.route("/export_trace/<trace_id>")
 @login_required
 @admin_required
 def export_trace(trace_id):
@@ -893,7 +894,7 @@ def export_trace(trace_id):
 # =============================================================================
 # DISPUTE LOG MANAGEMENT
 # =============================================================================
-@admin_bp.route("/dispute_logs/")
+@admin_bp.route("/dispute_logs/<int:user_id>")
 @login_required
 @roles_required("credit_admin")
 def view_dispute_logs(user_id):
@@ -912,7 +913,7 @@ def view_dispute_logs(user_id):
     )
 
 
-@admin_bp.route("/preview_letter/")
+@admin_bp.route("/preview_letter/<int:log_id>")
 @login_required
 @roles_required("credit_admin")
 def preview_letter(log_id):
