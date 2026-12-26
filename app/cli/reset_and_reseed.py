@@ -7,6 +7,7 @@ import click
 from flask.cli import with_appcontext
 
 from app.extensions import db
+from app.cli.guards import require_non_production
 
 
 @click.command("reset-and-reseed")
@@ -14,6 +15,8 @@ from app.extensions import db
 @with_appcontext
 def reset_and_reseed(ctx: click.Context) -> None:
     """Drop and recreate the database, then run the seed commands."""
+
+    require_non_production()
 
     click.echo("⚠️  WARNING: This will DROP ALL TABLES and recreate them.")
     if not click.confirm("Continue?"):

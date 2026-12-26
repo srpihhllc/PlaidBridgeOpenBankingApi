@@ -4,12 +4,15 @@ from subprocess import CalledProcessError, check_call
 
 import click
 from flask.cli import with_appcontext
+from app.cli.guards import require_non_production
 
 
 @click.command("seed-everything")
 @with_appcontext
 def seed_everything():
     """Run the full cockpit-grade mock data suite."""
+
+    require_non_production()
 
     click.echo("🚀 Seeding FULL cockpit data suite...")
 

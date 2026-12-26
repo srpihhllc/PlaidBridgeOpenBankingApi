@@ -4,12 +4,15 @@ from subprocess import CalledProcessError, check_call
 
 import click
 from flask.cli import with_appcontext
+from app.cli.guards import require_non_production
 
 
 @click.command("seed-all")
 @with_appcontext
 def seed_all():
     """Seed admin, subscriber, and lender users in one sweep."""
+
+    require_non_production()
 
     click.echo("🚀 Seeding identity core (Admin, Subscriber, Lender)...")
 

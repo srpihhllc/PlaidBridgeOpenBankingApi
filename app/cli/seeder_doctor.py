@@ -6,6 +6,7 @@ import click
 from flask.cli import with_appcontext
 
 from app.extensions import db
+from app.cli.guards import require_non_production
 from app.models import (
     BankAccount,
     BankInstitution,
@@ -22,6 +23,8 @@ def seeder_doctor():
     Cockpit‑grade Seeder Doctor.
     Audits and auto‑repairs subscriber ecosystem integrity.
     """
+
+    require_non_production()
 
     click.echo("\n🔍 Running Seeder Doctor...\n")
 
