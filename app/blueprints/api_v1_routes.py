@@ -275,6 +275,7 @@ def public_stats() -> Tuple[Response, int]:
 
 @api_v1_bp.route("/core/transactions", methods=["POST"])
 @csrf.exempt
+@jwt_required()
 def create_transaction() -> Tuple[Response, int]:
     """Create a transaction (Test Harness Endpoint)[cite: 2]."""
     if not request.is_json:
@@ -318,6 +319,7 @@ def create_transaction() -> Tuple[Response, int]:
 
 @api_v1_bp.route("/sync", methods=["POST"])
 @csrf.exempt
+@jwt_required()
 def enqueue_sync() -> Tuple[Response, int]:
     """Enqueue a sync job for background processing[cite: 2]."""
     if not request.is_json:

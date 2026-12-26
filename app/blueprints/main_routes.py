@@ -336,6 +336,7 @@ def dispute_form():
 
 
 @main_bp.route("/upload-pdf", methods=["POST"])
+@login_required
 def upload_pdf():
     uploaded_file = request.files.get("file")
 
