@@ -593,25 +593,23 @@ def redeem_manual_link():
 # =============================================================================
 
 
+
 def _resolve_sandbox_identity() -> str | None:
-    """Resolve JWT subject for sandbox routes and verifier tokens."""
+
+    """Resolve the JWT subject for sandbox routes. Any failure returns None."""
+
     try:
+
         verify_jwt_in_request(optional=False)
+
         identity = get_jwt_identity()
+
         return str(identity) if identity is not None else None
-    except UserLookupError:
-        auth_hdr = request.headers.get("Authorization", "")
-        if auth_hdr.startswith("Bearer "):
-            token = auth_hdr.split(None, 1)[1]
-            try:
-                decoded = decode_token(token)
-                sub = decoded.get("sub") or decoded.get("identity")
-                return str(sub) if sub is not None else None
-            except Exception:
-                return None
-        return None
+
     except Exception:
+
         return None
+
 
 
 @fintech_bp.route("/sandbox/account_snapshot", methods=["GET"])
@@ -699,167 +697,281 @@ TRANSACTION_CREATE_SCHEMA = {
 
 # NOTE: no jwt_required decorator on this function — we verify inside to
 # control behavior deterministically for TESTING vs production.
+
 @fintech_bp.route("/transactions", methods=["POST"])
+
 @csrf.exempt
+
 def create_transaction():
+
     """
+
     Create a new transaction with strict JSON validation and schema
+
     enforcement.
 
+
+
     Behavior:
+
     - If TESTING=True, returns a deterministic mock transaction without
+
       requiring auth.
-    - Otherwise requires a valid JWT (identity from token) and creates a DB
-      record.
+
+    - Otherwise requires a valid JWT. The user ID comes from the token, and
+
+      any failure returns 401 with no fallback decoding.
+
     """
 
+
+
     # 1) JSON must be present
+
     raw_data = request.get_json(silent=True)
+
     if not isinstance(raw_data, dict):
+
         return _envelope_error("Request must be JSON")
 
+
+
     # 2) Legacy compatibility: description -> name
+
     if "description" in raw_data and "name" not in raw_data:
+
         raw_data["name"] = raw_data["description"]
 
+
+
     # 3) Auto-fill date
+
     if "date" not in raw_data or not raw_data["date"]:
+
         raw_data["date"] = datetime.now(timezone.utc).isoformat()
 
+
+
     # 4) Keep only allowed fields
+
     allowed_fields = {
+
         "plaid_account_id",
+
         "account_id",
+
         "amount",
+
         "currency",
+
         "date",
+
         "name",
+
         "category",
+
     }
+
     data = {k: v for k, v in raw_data.items() if k in allowed_fields}
 
+
+
     # 5) Explicit required-fields check (prevents DB null-column inserts)
+
     missing_required = [
+
         f
+
         for f in ("amount", "date", "name")
+
         if f not in data or data[f] in (None, "", [])
+
     ]
+
     if missing_required:
+
         return _envelope_error(
+
             f"Missing required fields: {', '.join(missing_required)}", code=422
+
         )
 
-    # 6) Schema validation (attempt to use existing validator)
+
+
+    # 6) Schema validation
+
     try:
+
         validate_json_schema(TRANSACTION_CREATE_SCHEMA)(lambda: None)()
+
     except BadRequest as e:
+
         return _envelope_error(str(e), code=422)
 
-    # 7) TESTING: return a deterministic mock immediately (no auth check)
+
+
+    # 7) TESTING: deterministic mock, no auth check (TESTING is False in production)
+
     if current_app.config.get("TESTING", False):
+
         mock_id = f"MOCK_{uuid.uuid4().hex[:12]}"
+
         return (
+
             jsonify(
+
                 {
+
                     "status": "success",
+
                     "data": {
+
                         "transaction_id": mock_id,
+
                         "amount": data.get("amount"),
+
                         "name": data.get("name"),
+
                         "date": data.get("date"),
+
                         "category": data.get("category"),
+
                     },
+
                 }
+
             ),
+
             200,
+
         )
 
-    # 8) Non-testing: verify JWT inside function (no decorator pre-flight)
+
+
+    # 8) Non-testing: strict JWT verification. Any failure is a 401.
+
     try:
-        from flask_jwt_extended import decode_token, verify_jwt_in_request
-        from flask_jwt_extended.exceptions import UserLookupError
 
-        identity = None
-        try:
-            verify_jwt_in_request(optional=False)
-            identity = get_jwt_identity()
-        except UserLookupError as ule:
-            current_app.logger.warning(
-                "user_lookup returned None; token decode fallback: %s",
-                ule,
-            )
-            auth_hdr = request.headers.get("Authorization", "")
-            if auth_hdr.startswith("Bearer "):
-                token = auth_hdr.split(None, 1)[1]
-                try:
-                    decoded = decode_token(token)
-                    identity = decoded.get("sub") or decoded.get("identity")
-                except Exception:
-                    identity = None
-        except Exception as exc:
-            current_app.logger.warning(
-                "JWT verification failed in create_transaction: %s",
-                exc,
-                exc_info=True,
-            )
-            auth_hdr = request.headers.get("Authorization", "")
-            if auth_hdr.startswith("Bearer "):
-                token = auth_hdr.split(None, 1)[1]
-                try:
-                    decoded = decode_token(token)
-                    identity = decoded.get("sub") or decoded.get("identity")
-                except Exception:
-                    identity = None
+        verify_jwt_in_request(optional=False)
 
-        if not identity:
-            return _envelope_error("Unauthorized", code=401)
+        identity = get_jwt_identity()
 
-        # parse date (accept ISO w/ or w/o 'Z')
-        parsed_date = datetime.fromisoformat(
-            data["date"].replace("Z", "+00:00")
+    except Exception as exc:
+
+        current_app.logger.warning(
+
+            "JWT verification failed in create_transaction: %s", exc
+
         )
+
+        return _envelope_error("Unauthorized", code=401)
+
+
+
+    if not identity:
+
+        return _envelope_error("Unauthorized", code=401)
+
+
+
+    # 9) Parse date (accept ISO with or without 'Z')
+
+    try:
+
+        parsed_date = datetime.fromisoformat(
+
+            str(data["date"]).replace("Z", "+00:00")
+
+        )
+
+    except ValueError:
+
+        return _envelope_error("Invalid date format", code=422)
+
+
+
+    try:
 
         new_txn = Transaction(
-            user_id=identity,
+
+            user_id=str(identity),
+
             amount=data.get("amount"),
+
             date=parsed_date,
+
             name=data.get("name"),
+
             plaid_account_id=data.get("plaid_account_id"),
+
             account_id=data.get("account_id"),
+
             currency=data.get("currency", "USD"),
+
             category=data.get("category"),
+
         )
 
         db.session.add(new_txn)
+
         db.session.commit()
 
+
+
         _logger.info(
+
             "Transaction %s created for user %s", new_txn.id, identity
+
         )
+
+
 
         return (
+
             jsonify(
+
                 {
+
                     "status": "success",
+
                     "data": {
+
                         "transaction_id": new_txn.id,
+
                         "amount": new_txn.amount,
+
                         "name": new_txn.name,
+
                         "date": new_txn.date.isoformat(),
+
                         "category": new_txn.category,
+
                     },
+
                 }
+
             ),
+
             200,
+
         )
 
+
+
     except Exception as e:
+
         db.session.rollback()
+
         _logger.exception("Transaction creation failed: %s", e)
+
         return _envelope_error(
+
             "Internal Server Error during transaction creation.",
+
             code=500,
+
         )
+
 
 
 # =============================================================================

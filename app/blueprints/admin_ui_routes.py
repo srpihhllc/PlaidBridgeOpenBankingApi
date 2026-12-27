@@ -9,6 +9,9 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, timezone
+import math
+from app.extensions import db as real_db
+from app.models.credit_ledger import CreditLedger
 from pathlib import Path
 from typing import Iterable
 
@@ -403,53 +406,105 @@ def tile_credit_ledger(user_id: int):
 
 
 @admin_bp.route("/payment_processor", methods=["POST"])
+
 @login_required
+
 @roles_required("credit_admin")
+
 def process_payment():
+
+    card_id = (request.form.get("card_id") or "").strip()
+
     try:
-        card_id = request.form["card_id"].strip()
-        amount = float(request.form["amount"])
-    except (KeyError, TypeError, ValueError):
-        flash("Invalid payment request.", "warning")
+
+        amount = float(request.form.get("amount", ""))
+
+    except (TypeError, ValueError):
+
+        amount = float("nan")
+
+
+
+    if not card_id or len(card_id) > 64 or not math.isfinite(amount) or amount <= 0:
+
+        flash("Enter a valid card ID and an amount greater than zero.", "warning")
+
         return redirect(url_for("admin.admin_index"))
 
-    if not card_id or amount <= 0:
-        flash("Payment amount must be greater than zero.", "warning")
-        return redirect(url_for("admin.admin_index"))
 
-    ledger = MockLedger(id=1, user_id=1, card_id=card_id)
-    ledger.balance_used = max(0.0, ledger.balance_used - amount)
 
-    usage_ratio = (
-        ledger.balance_used / ledger.credit_limit
-        if ledger.credit_limit
-        else 0.0
+    ledger = (
+
+        real_db.session.query(CreditLedger)
+
+        .filter_by(card_id=card_id)
+
+        .with_for_update()
+
+        .first()
+
     )
 
+    if ledger is None:
+
+        flash("No credit ledger found for that card.", "warning")
+
+        return redirect(url_for("admin.admin_index"))
+
+
+
     try:
+
+        ledger.balance_used = max(0.0, (ledger.balance_used or 0.0) - amount)
+
+        ledger.last_payment_ts = datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+
+        limit = ledger.credit_limit or 0.0
+
+        usage_ratio = ledger.balance_used / limit if limit else 0.0
+
+
+
         if usage_ratio > 0.9 and not ledger.suspended:
-            ledger.suspended = True
-            suspend_card(card_id)
-        elif usage_ratio <= 0.9 and ledger.suspended:
-            ledger.suspended = False
-            unfreeze_card(card_id)
-    except Exception:
-        logger.exception("Card state update failed for card %s", card_id)
-        flash("Unable to update card status.", "danger")
-        return redirect(
-            url_for(
-                "admin.view_credit_ledger",
-                user_id=ledger.user_id,
-            )
-        )
 
-    flash(f"Processed payment of ${amount:.2f}.", "success")
-    return redirect(
-        url_for(
-            "admin.view_credit_ledger",
-            user_id=ledger.user_id,
-        )
-    )
+            if not suspend_card(card_id):
+
+                raise RuntimeError("suspend_card returned False")
+
+            ledger.suspended = True
+
+        elif usage_ratio <= 0.9 and ledger.suspended:
+
+            if not unfreeze_card(card_id):
+
+                raise RuntimeError("unfreeze_card returned False")
+
+            ledger.suspended = False
+
+
+
+        real_db.session.commit()
+
+    except Exception:
+
+        real_db.session.rollback()
+
+        logger.exception("Payment failed for card %s", card_id)
+
+        flash("Payment not recorded: the card status could not be updated.", "danger")
+
+        return redirect(url_for("admin.admin_index"))
+
+
+
+    flash(f"Recorded payment of ${amount:.2f}.", "success")
+
+    return redirect(url_for("admin.admin_index"))
+
+
+
 
 
 # =============================================================================
