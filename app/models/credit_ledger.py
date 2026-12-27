@@ -24,7 +24,7 @@ class CreditLedger(db.Model):
     # -------------------------------------------------------------------------
     # Attributes
     # -------------------------------------------------------------------------
-    card_id = db.Column(db.String(64), nullable=False)
+    card_id = db.Column(db.String(64), nullable=False, unique=True)
     credit_limit = db.Column(db.Float, default=5000.00)
     balance_used = db.Column(db.Float, default=0.0)
     last_payment_ts = db.Column(db.DateTime)
