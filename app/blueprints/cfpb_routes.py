@@ -6,19 +6,13 @@
 
 # =============================================================================
 
-
-
 import json
 
 from datetime import datetime, timezone
 
-
-
 from flask import Blueprint, current_app, jsonify, request
 
 from flask_jwt_extended import get_jwt_identity, jwt_required
-
-
 
 from app.extensions import db
 
@@ -32,19 +26,11 @@ from app.utils.rate_limit_guard import rate_limit_if_enabled
 
 from app.utils.redis_utils import get_redis_client
 
-
-
 cfpb_bp = Blueprint("cfpb", __name__)
-
-
 
 COMPLAINT_DESCRIPTION_MAX = 5000
 
 COMPLAINT_FIELD_MAX = 200
-
-
-
-
 
 @cfpb_bp.route("/generate_cfpb_complaint/<template_name>", methods=["POST"])
 
@@ -59,8 +45,6 @@ def generate_cfpb_pdf(template_name):
         markdown_text = render_letter(f"{template_name}.md", context)
 
         pdf = render_pdf_from_markdown(markdown_text)
-
-
 
         return (
 
@@ -94,10 +78,6 @@ def generate_cfpb_pdf(template_name):
 
         return jsonify({"error": "Failed to generate PDF"}), 500
 
-
-
-
-
 def _clean_field(value, default, max_length):
 
     if value is None:
@@ -120,10 +100,6 @@ def _clean_field(value, default, max_length):
 
     return cleaned
 
-
-
-
-
 @cfpb_bp.route("/api/cfpb/complaint", methods=["POST"])
 
 @rate_limit_if_enabled("10/minute")
@@ -138,23 +114,17 @@ def submit_complaint():
 
         return jsonify({"error": "JSON object required"}), 400
 
-
-
     user_id = get_jwt_identity()
 
     if not user_id:
 
         return jsonify({"error": "Unauthorized"}), 401
 
-
-
     description = _clean_field(data.get("description"), None, COMPLAINT_DESCRIPTION_MAX)
 
     if not description:
 
         return jsonify({"error": f"description is required and must be at most {COMPLAINT_DESCRIPTION_MAX} characters"}), 400
-
-
 
     product = _clean_field(data.get("product"), "Unspecified", COMPLAINT_FIELD_MAX)
 
@@ -165,8 +135,6 @@ def submit_complaint():
     if product is None or issue is None or company is None:
 
         return jsonify({"error": f"Optional fields must be strings of at most {COMPLAINT_FIELD_MAX} characters"}), 400
-
-
 
     try:
 
@@ -186,15 +154,11 @@ def submit_complaint():
 
         }
 
-
-
         redis_client = get_redis_client()
 
         if redis_client:
 
             redis_client.lpush("cfpb:complaints", json.dumps(cfpb_payload))
-
-
 
         db.session.add(ComplaintLog(user_id=str(user_id), payload=json.dumps(cfpb_payload), status="submitted"))
 

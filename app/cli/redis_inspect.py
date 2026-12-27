@@ -1,46 +1,28 @@
 # app/cli/redis_inspect.py
 
-
-
 import logging
 
 import os
 
 from datetime import datetime, timezone
 
-
-
 import click
-
-
 
 from app.env_loader import load_env
 
 from app.utils.redis_utils import get_redis_client
 
-
-
 load_env()
-
-
 
 logger = logging.getLogger(__name__)
 
 SAFE_ENVS = {"development", "testing", "local"}
-
-
-
-
 
 def _destructive_allowed(override: bool) -> bool:
 
     env = (os.getenv("ENV_NAME") or os.getenv("FLASK_ENV") or "").strip().lower()
 
     return override or env in SAFE_ENVS
-
-
-
-
 
 def _require_redis():
 
@@ -53,10 +35,6 @@ def _require_redis():
         raise SystemExit(1)
 
     return redis_conn
-
-
-
-
 
 @click.command("view-lockouts")
 
@@ -82,10 +60,6 @@ def view_lockouts():
 
         click.echo(f"{key} -> {value} failures, {ttl} seconds remaining")
 
-
-
-
-
 @click.command("purge-lockouts")
 
 @click.option("--yes", is_flag=True, help="Skip interactive confirmation prompt.")
@@ -102,8 +76,6 @@ def purge_lockouts(yes: bool, i_know_what_im_doing: bool):
 
         raise SystemExit(1)
 
-
-
     redis_conn = _require_redis()
 
     keys = list(redis_conn.scan_iter("login_failures:*"))
@@ -114,15 +86,11 @@ def purge_lockouts(yes: bool, i_know_what_im_doing: bool):
 
         return
 
-
-
     if not yes and not click.confirm(f"Delete {len(keys)} login_failures:* key(s)?", default=False):
 
         click.echo("Aborted.")
 
         return
-
-
 
     ts = datetime.now(timezone.utc).isoformat()
 
@@ -133,10 +101,6 @@ def purge_lockouts(yes: bool, i_know_what_im_doing: bool):
         redis_conn.delete(key)
 
     click.echo(f"Deleted {len(keys)} lockout keys.")
-
-
-
-
 
 @click.command("report-ttl")
 
@@ -159,10 +123,6 @@ def report_ttl():
         ttl = redis_conn.ttl(key)
 
         click.echo(f"{key} -> TTL: {ttl if ttl >= 0 else 'inf'}")
-
-
-
-
 
 def init_app(app):
 

@@ -54,7 +54,6 @@ _logger = logger
 # Rate Limiting
 # --------------------------------------------------------------------------
 
-
 def _rate_limit(limit_str: str):
     """
     Deferred rate-limit decorator.
@@ -92,7 +91,6 @@ def _rate_limit(limit_str: str):
 
     return decorator
 
-
 # -----------------------------------------------------------------------------
 # Blueprint definition
 # -----------------------------------------------------------------------------
@@ -103,17 +101,14 @@ csrf.exempt(fintech_bp)
 # Error handlers
 # -----------------------------------------------------------------------------
 
-
 @fintech_bp.errorhandler(BadRequest)
 def handle_bad_request(e):
     """Override default 400 for invalid/missing JSON with 422."""
     return jsonify({"error": "Request must be JSON"}), 422
 
-
 # -----------------------------------------------------------------------------
 # Utility helpers
 # -----------------------------------------------------------------------------
-
 
 def _parse_json(
     required_fields: dict[str, str] | None = None,
@@ -139,7 +134,6 @@ def _parse_json(
 
     return payload
 
-
 def _json():
     """Simpler JSON helper for lender/link flows."""
     data = request.get_json(silent=True)
@@ -147,11 +141,9 @@ def _json():
         raise BadRequest("Invalid JSON payload.")
     return data
 
-
 def _envelope_success(data: dict[str, Any]) -> tuple:
     """Wrap response data in success envelope."""
     return jsonify({"status": "success", "data": data}), 200
-
 
 def _envelope_error(
     message: str,
@@ -177,7 +169,6 @@ def _envelope_error(
         code or (400 if vendor else 422),
     )
 
-
 def _assert_lender_verified(lender: Lender):
     """Verify lender is authenticated and verified before allowing access."""
     if not lender or not lender.is_verified:
@@ -185,7 +176,6 @@ def _assert_lender_verified(lender: Lender):
         raise Forbidden(
             "Lender must be verified and linked before requesting access."
         )
-
 
 def _emit_event(
     user_id: int, event_type: str, detail: str, origin: str = "api"
@@ -201,11 +191,9 @@ def _emit_event(
         )
     )
 
-
 # =============================================================================
 # 1. FINTECH VERIFICATION ROUTES
 # =============================================================================
-
 
 @fintech_bp.route("/health", methods=["GET"])
 def health():
@@ -218,7 +206,6 @@ def health():
         if "/fintech" in r.rule
     )
     return jsonify({"status": "ok", "routes": routes}), 200
-
 
 @fintech_bp.route("/verify/truelayer", methods=["POST"])
 @csrf.exempt
@@ -238,7 +225,6 @@ def verify_truelayer():
         result if isinstance(result, dict) else {"result": result}
     )
 
-
 @fintech_bp.route("/verify/tink", methods=["POST"])
 @csrf.exempt
 def verify_tink():
@@ -257,11 +243,9 @@ def verify_tink():
         result if isinstance(result, dict) else {"result": result}
     )
 
-
 # =============================================================================
 # 2. LENDER SELF-LINKING (TRUST GATE) + MANUAL LINK FLOWS
 # =============================================================================
-
 
 @fintech_bp.route("/lenders/link", methods=["POST"])
 @jwt_required()
@@ -385,7 +369,6 @@ def lender_self_link():
             500,
         )
 
-
 @fintech_bp.route("/link/manual/request", methods=["POST"])
 @jwt_required()
 @_rate_limit("60/hour")
@@ -444,7 +427,6 @@ def request_manual_link():
             ),
             500,
         )
-
 
 @fintech_bp.route("/link/manual/approve", methods=["POST"])
 @jwt_required()
@@ -511,7 +493,6 @@ def approve_manual_link():
             ),
             500,
         )
-
 
 @fintech_bp.route("/link/manual/redeem", methods=["POST"])
 @jwt_required()
@@ -587,12 +568,9 @@ def redeem_manual_link():
             500,
         )
 
-
 # =============================================================================
 # 2B. LENDER SANDBOX MOCK DATA ENDPOINTS
 # =============================================================================
-
-
 
 def _resolve_sandbox_identity() -> str | None:
 
@@ -609,8 +587,6 @@ def _resolve_sandbox_identity() -> str | None:
     except Exception:
 
         return None
-
-
 
 @fintech_bp.route("/sandbox/account_snapshot", methods=["GET"])
 @_rate_limit("60/hour")
@@ -643,7 +619,6 @@ def sandbox_account_snapshot():
     resp.headers["X-Sandbox-Mode"] = "true"
     return resp, 200
 
-
 @fintech_bp.route("/sandbox/statement/pdf", methods=["GET"])
 @_rate_limit("20/hour")
 def sandbox_statement_pdf():
@@ -674,7 +649,6 @@ def sandbox_statement_pdf():
     resp.headers["X-Sandbox-Mode"] = "true"
     return resp, 200
 
-
 # =============================================================================
 # 3. TRANSACTION ROUTES
 # =============================================================================
@@ -694,7 +668,6 @@ TRANSACTION_CREATE_SCHEMA = {
     "additionalProperties": False,
 }
 
-
 # NOTE: no jwt_required decorator on this function — we verify inside to
 # control behavior deterministically for TESTING vs production.
 
@@ -710,8 +683,6 @@ def create_transaction():
 
     enforcement.
 
-
-
     Behavior:
 
     - If TESTING=True, returns a deterministic mock transaction without
@@ -724,8 +695,6 @@ def create_transaction():
 
     """
 
-
-
     # 1) JSON must be present
 
     raw_data = request.get_json(silent=True)
@@ -734,23 +703,17 @@ def create_transaction():
 
         return _envelope_error("Request must be JSON")
 
-
-
     # 2) Legacy compatibility: description -> name
 
     if "description" in raw_data and "name" not in raw_data:
 
         raw_data["name"] = raw_data["description"]
 
-
-
     # 3) Auto-fill date
 
     if "date" not in raw_data or not raw_data["date"]:
 
         raw_data["date"] = datetime.now(timezone.utc).isoformat()
-
-
 
     # 4) Keep only allowed fields
 
@@ -774,8 +737,6 @@ def create_transaction():
 
     data = {k: v for k, v in raw_data.items() if k in allowed_fields}
 
-
-
     # 5) Explicit required-fields check (prevents DB null-column inserts)
 
     missing_required = [
@@ -796,8 +757,6 @@ def create_transaction():
 
         )
 
-
-
     # 6) Schema validation
 
     try:
@@ -807,8 +766,6 @@ def create_transaction():
     except BadRequest as e:
 
         return _envelope_error(str(e), code=422)
-
-
 
     # 7) TESTING: deterministic mock, no auth check (TESTING is False in production)
 
@@ -846,8 +803,6 @@ def create_transaction():
 
         )
 
-
-
     # 8) Non-testing: strict JWT verification. Any failure is a 401.
 
     try:
@@ -866,13 +821,9 @@ def create_transaction():
 
         return _envelope_error("Unauthorized", code=401)
 
-
-
     if not identity:
 
         return _envelope_error("Unauthorized", code=401)
-
-
 
     # 9) Parse date (accept ISO with or without 'Z')
 
@@ -887,8 +838,6 @@ def create_transaction():
     except ValueError:
 
         return _envelope_error("Invalid date format", code=422)
-
-
 
     try:
 
@@ -916,15 +865,11 @@ def create_transaction():
 
         db.session.commit()
 
-
-
         _logger.info(
 
             "Transaction %s created for user %s", new_txn.id, identity
 
         )
-
-
 
         return (
 
@@ -956,8 +901,6 @@ def create_transaction():
 
         )
 
-
-
     except Exception as e:
 
         db.session.rollback()
@@ -972,12 +915,9 @@ def create_transaction():
 
         )
 
-
-
 # =============================================================================
 # 4. ZERO-TRUST MOCK SHIELD ENDPOINTS (KYC, PROXY, AI AUDIT, ESCROW, DEFAULT)
 # =============================================================================
-
 
 @fintech_bp.route("/shield/kyc/verify", methods=["POST"])
 @jwt_required()
@@ -997,7 +937,6 @@ def shield_verify_lender_kyc():
             exc.message, code=exc.status_code, error_code=exc.code
         )
 
-
 @fintech_bp.route("/shield/proxy/snapshot", methods=["POST"])
 @jwt_required()
 @csrf.exempt
@@ -1014,7 +953,6 @@ def shield_scoped_proxy_snapshot():
         return _envelope_error(
             exc.message, code=exc.status_code, error_code=exc.code
         )
-
 
 @fintech_bp.route("/shield/agreement/audit", methods=["POST"])
 @jwt_required()
@@ -1047,7 +985,6 @@ def shield_audit_loan_agreement():
             exc.message, code=exc.status_code, error_code=exc.code
         )
 
-
 @fintech_bp.route("/shield/disclosure/sign", methods=["POST"])
 @jwt_required()
 @csrf.exempt
@@ -1075,7 +1012,6 @@ def shield_sign_disclosure():
             exc.message, code=exc.status_code, error_code=exc.code
         )
 
-
 @fintech_bp.route("/shield/escrow/disburse", methods=["POST"])
 @jwt_required()
 @csrf.exempt
@@ -1092,7 +1028,6 @@ def shield_disburse_escrow():
         return _envelope_error(
             exc.message, code=exc.status_code, error_code=exc.code
         )
-
 
 # =============================================================================
 
@@ -1156,10 +1091,8 @@ def shield_enforce_loan_default():
             exc.message, code=exc.status_code, error_code=exc.code
         )
 
-
 # 5. MOBILE APP UNIFIED BANKING ENDPOINTS (ACCOUNTS, CARDS, TXNS, TRANSFERS)
 # =============================================================================
-
 
 @fintech_bp.route("/accounts", methods=["GET"])
 @jwt_required()
@@ -1205,7 +1138,6 @@ def mobile_list_accounts():
         )
     return jsonify({"status": "success", "accounts": items}), 200
 
-
 @fintech_bp.route("/cards", methods=["GET"])
 @jwt_required()
 def mobile_list_cards():
@@ -1225,7 +1157,6 @@ def mobile_list_cards():
         for c in cards
     ]
     return jsonify({"status": "success", "cards": items}), 200
-
 
 @fintech_bp.route("/transactions", methods=["GET"])
 @jwt_required()
@@ -1249,7 +1180,6 @@ def mobile_list_transactions():
     )
     items = [serialize_mobile_transaction(t, owned_ids) for t in txns]
     return jsonify({"status": "success", "transactions": items}), 200
-
 
 @fintech_bp.route("/transfers", methods=["POST"])
 @jwt_required()
@@ -1293,7 +1223,6 @@ def mobile_create_transfer():
         201,
     )
 
-
 @fintech_bp.route("/transactions/<int:txn_id>", methods=["GET"])
 @jwt_required()
 def mobile_get_transaction(txn_id: int):
@@ -1317,7 +1246,6 @@ def mobile_get_transaction(txn_id: int):
         ),
         200,
     )
-
 
 @fintech_bp.route("/beneficiaries", methods=["GET", "POST"])
 @jwt_required()
@@ -1390,7 +1318,6 @@ def mobile_beneficiaries():
         )
     return jsonify({"status": "success", "beneficiaries": items}), 200
 
-
 @fintech_bp.route("/beneficiaries/<int:ben_id>", methods=["DELETE"])
 @jwt_required()
 @csrf.exempt
@@ -1404,7 +1331,6 @@ def mobile_delete_beneficiary(ben_id: int):
     db.session.delete(entry)
     db.session.commit()
     return jsonify({"status": "success", "deleted": ben_id}), 200
-
 
 @fintech_bp.route("/preferences", methods=["GET"])
 @jwt_required()

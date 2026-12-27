@@ -73,18 +73,15 @@ admin_bp.add_url_rule(
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
-
 def _safe_cursor(value: str | None) -> int:
     try:
         return max(0, int(value or 0))
     except (TypeError, ValueError):
         return 0
 
-
 def _safe_trace_id(trace_id: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", trace_id)
     return cleaned[:128] or "unknown"
-
 
 def _trace_sort_key(event: dict[str, object]) -> datetime:
     parsed = safe_parse_timestamp(str(event.get("timestamp", "")))
@@ -94,14 +91,12 @@ def _trace_sort_key(event: dict[str, object]) -> datetime:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed
 
-
 def _mock_redis_keys() -> list[dict[str, object]]:
     return [
         {"key": "session:user1", "ttl": 3600, "size": "string:120"},
         {"key": "rate_limit:1.1.1.1", "ttl": 50, "size": "string:50"},
         {"key": "operator:code:v1:", "ttl": 150, "size": "string:80"},
     ]
-
 
 # =============================================================================
 # ADMIN INDEX & CANONICAL HOME
@@ -128,7 +123,6 @@ def admin_index():
 
     return render_template("auth/operator_login.html")
 
-
 # =============================================================================
 # Dynamic Admin Template Previewer
 # =============================================================================
@@ -147,7 +141,6 @@ def render_admin_template(tpl: str):
 
     rel_template_path = f"admin/{target_file.relative_to(template_dir).as_posix()}"
     return render_template(rel_template_path, current_user=current_user)
-
 
 def ensure_admin_aliases(app) -> list[str]:
     canonical_prefix = "admin."
@@ -187,10 +180,8 @@ def ensure_admin_aliases(app) -> list[str]:
     )
     return created_aliases
 
-
 def _get_expected_endpoints() -> Iterable[str]:
     return ("admin.admin_index", "admin_ui.admin_index")
-
 
 def verify_admin_blueprint(
     app, *, raise_on_failure: bool = True
@@ -213,14 +204,12 @@ def verify_admin_blueprint(
 
         logger.warning(msg)
 
-
 # =============================================================================
 # OPERATOR LOGIN UI
 # =============================================================================
 @admin_bp.route("/operator-login")
 def operator_login():
     return redirect(url_for("auth.login_operator"))
-
 
 # =============================================================================
 # ADMIN COCKPIT & RISK PAGES
@@ -232,13 +221,11 @@ def admin_cockpit():
     page = max(1, request.args.get("page", 1, type=int) or 1)
     return render_template("cockpit/cockpit_dashboard.html", page=page, total_pages=1)
 
-
 @admin_bp.route("/cockpit/lender_risk_day_detail")
 @login_required
 @admin_required
 def lender_risk_day_detail():
     return render_template("cockpit/lender_risk_day_detail.html")
-
 
 @admin_bp.route("/cockpit/lender_risk_day_invalid")
 @login_required
@@ -246,13 +233,11 @@ def lender_risk_day_detail():
 def lender_risk_day_invalid():
     return render_template("cockpit/lender_risk_day_invalid.html")
 
-
 @admin_bp.route("/cockpit/lender_risk_overview")
 @login_required
 @admin_required
 def lender_risk_overview():
     return render_template("cockpit/lender_risk_tile.html")
-
 
 @admin_bp.route("/neural_console")
 @login_required
@@ -260,13 +245,11 @@ def lender_risk_overview():
 def neural_console():
     return render_template("admin/neural_console.html")
 
-
 @admin_bp.route("/cockpit/trace_detail")
 @login_required
 @admin_required
 def cockpit_trace_detail():
     return render_template("cockpit/trace_detail.html")
-
 
 @admin_bp.route("/cockpit/trace_not_found")
 @login_required
@@ -274,13 +257,11 @@ def cockpit_trace_detail():
 def cockpit_trace_not_found():
     return render_template("cockpit/trace_not_found.html")
 
-
 @admin_bp.route("/cortex")
 @login_required
 @super_admin_required
 def admin_cortex():
     return render_template("admin/cortex_map.html")
-
 
 # =============================================================================
 # AUDIT VIEWER & NAV AUDIT
@@ -321,13 +302,11 @@ def audit_viewer():
         limit=limit,
     )
 
-
 @admin_bp.route("/audit/nav")
 @login_required
 @admin_required
 def nav_audit():
     return render_template("admin/nav_audit.html")
-
 
 # =============================================================================
 # LENDER MANAGEMENT
@@ -342,7 +321,6 @@ def show_lenders():
         "admin/lenders.html",
         lenders=lenders,
     )
-
 
 @admin_bp.route(
     "/lenders/<int:lender_id>/verify",
@@ -362,7 +340,6 @@ def verify_lender(lender_id: int):
     )
     return redirect(url_for("admin.show_lenders"))
 
-
 # =============================================================================
 # CREDIT LEDGER & PAYMENTS
 # =============================================================================
@@ -375,7 +352,6 @@ def view_credit_ledger(user_id: int):
         "admin/credit_dashboard.html",
         user_id=user_id,
     )
-
 
 @admin_bp.route("/tile/exposure/<int:user_id>/")
 @login_required
@@ -392,7 +368,6 @@ def tile_exposure(user_id: int):
         data=data,
     )
 
-
 @admin_bp.route("/tile/credit_ledger/<int:user_id>/")
 @login_required
 @roles_required("credit_admin")
@@ -403,7 +378,6 @@ def tile_credit_ledger(user_id: int):
         user_id=user_id,
         ledgers=ledgers,
     )
-
 
 @admin_bp.route("/payment_processor", methods=["POST"])
 
@@ -423,15 +397,11 @@ def process_payment():
 
         amount = float("nan")
 
-
-
     if not card_id or len(card_id) > 64 or not math.isfinite(amount) or amount <= 0:
 
         flash("Enter a valid card ID and an amount greater than zero.", "warning")
 
         return redirect(url_for("admin.admin_index"))
-
-
 
     ledger = (
 
@@ -451,21 +421,15 @@ def process_payment():
 
         return redirect(url_for("admin.admin_index"))
 
-
-
     try:
 
         ledger.balance_used = max(0.0, (ledger.balance_used or 0.0) - amount)
 
         ledger.last_payment_ts = datetime.now(timezone.utc).replace(tzinfo=None)
 
-
-
         limit = ledger.credit_limit or 0.0
 
         usage_ratio = ledger.balance_used / limit if limit else 0.0
-
-
 
         if usage_ratio > 0.9 and not ledger.suspended:
 
@@ -483,8 +447,6 @@ def process_payment():
 
             ledger.suspended = False
 
-
-
         real_db.session.commit()
 
     except Exception:
@@ -497,15 +459,9 @@ def process_payment():
 
         return redirect(url_for("admin.admin_index"))
 
-
-
     flash(f"Recorded payment of ${amount:.2f}.", "success")
 
     return redirect(url_for("admin.admin_index"))
-
-
-
-
 
 # =============================================================================
 # FRAUD & TRADELINES
@@ -537,7 +493,6 @@ def fraud_scanner():
         frauds=frauds,
     )
 
-
 @admin_bp.route("/tradelines_panel")
 @login_required
 @roles_required("tradeline_admin")
@@ -550,7 +505,6 @@ def tradelines_panel():
         "admin/tradelines_panel.html",
         tradelines=tradelines,
     )
-
 
 @admin_bp.route("/approval_queue")
 @login_required
@@ -566,7 +520,6 @@ def approval_queue():
         tradelines=tradelines,
         status=status,
     )
-
 
 # =============================================================================
 # REDIS / DB PANELS / SQL PANEL
@@ -604,13 +557,11 @@ def redis_panel():
         has_more=(next_cursor != 0),
     )
 
-
 @admin_bp.route("/schema_diagram")
 @login_required
 @admin_required
 def schema_diagram():
     return render_template("admin/schema_viewer.html")
-
 
 @admin_bp.route("/sql_panel")
 @login_required
@@ -618,7 +569,6 @@ def schema_diagram():
 def sql_panel():
     users = [MockUser(id=i) for i in range(1, 11)]
     return render_template("admin/tiles/sql_panel.html", users=users)
-
 
 @admin_bp.route("/rate_limits")
 @login_required
@@ -638,7 +588,6 @@ def rate_limits_dashboard():
         ]
     return render_template("admin/tiles/rate_limits.html", ip_stats=ip_stats)
 
-
 @admin_bp.route("/sweep_expired_keys", methods=["POST"])
 @login_required
 @admin_required
@@ -652,7 +601,6 @@ def sweep_expired_keys():
     removed_count = 5 if redis_client else 0
     flash(f"🧹 Purged {removed_count} temporary keys from caches.", "info")
     return redirect(url_for("admin.redis_panel"))
-
 
 @admin_bp.route("/log_viewer")
 @login_required
@@ -674,7 +622,6 @@ def log_viewer():
         "admin/tiles/log_viewer.html", log_lines=lines, log_info=log_info
     )
 
-
 # =============================================================================
 # ADMIN TILE ENDPOINTS (ASYNC DASHBOARD MODULES)
 # =============================================================================
@@ -693,7 +640,6 @@ def tile_blueprint_drift_pulse():
         200,
     )
 
-
 @admin_bp.route("/tile/fraud_chart")
 @login_required
 @roles_required("fraud_admin")
@@ -706,7 +652,6 @@ def tile_fraud_chart():
         {"score": 0.85},
     ]
     return render_template("admin/tiles/fraud_chart.html", frauds=frauds)
-
 
 @admin_bp.route("/tile/redis_keys")
 @login_required
@@ -723,14 +668,12 @@ def tile_redis_keys():
         keys = _mock_redis_keys()
     return render_template("admin/tiles/redis_keys.html", redis_keys=keys)
 
-
 @admin_bp.route("/tile/sql_panel")
 @login_required
 @super_admin_required
 def tile_sql_panel():
     users = [MockUser(id=i) for i in range(1, 11)]
     return render_template("admin/tiles/sql_panel.html", users=users)
-
 
 @admin_bp.route("/tile/rate_limits")
 @login_required
@@ -750,7 +693,6 @@ def tile_rate_limits():
         ]
     return render_template("admin/tiles/rate_limits.html", ip_stats=ip_stats)
 
-
 @admin_bp.route("/tile/log_viewer")
 @login_required
 @admin_required
@@ -761,7 +703,6 @@ def tile_log_viewer():
         "[2025-10-31 09:32:40] ERROR: DB connection pool exhausted.",
     ]
     return render_template("admin/tiles/log_viewer.html", log_lines=lines)
-
 
 @admin_bp.route("/tile/trace_viewer")
 @login_required
@@ -785,7 +726,6 @@ def tile_trace_viewer():
     ]
     return render_template("admin/tiles/trace_viewer.html", traces=traces)
 
-
 @admin_bp.route("/tile/statements_timeline")
 @login_required
 @admin_required
@@ -796,7 +736,6 @@ def tile_statements_timeline():
         {"timestamp": (now_utc - timedelta(hours=1)).isoformat()},
     ]
     return render_template("admin/tiles/statements_timeline.html", logs=logs)
-
 
 @admin_bp.route("/tile/statements_heatmap")
 @login_required
@@ -809,7 +748,6 @@ def tile_statements_heatmap():
         {"bank": "Citi"},
     ]
     return render_template("admin/tiles/statements_heatmap.html", logs=logs)
-
 
 @admin_bp.route("/tile/agent_activity")
 @login_required
@@ -828,7 +766,6 @@ def tile_agent_activity():
         },
     ]
     return render_template("admin/tiles/agent_activity.html", audits=audits)
-
 
 @admin_bp.route("/tile/schema_events")
 @login_required
@@ -853,7 +790,6 @@ def tile_schema_events():
     ]
     return render_template("admin/tiles/schema_events.html", events=events)
 
-
 @admin_bp.route("/tile/schema_versions")
 @login_required
 @admin_required
@@ -875,7 +811,6 @@ def tile_schema_versions():
         "admin/tiles/schema_versions.html", versions=versions
     )
 
-
 # =============================================================================
 # TRACE VIEWER & EXPORT
 # =============================================================================
@@ -896,7 +831,6 @@ def trace_viewer():
     return render_template(
         "admin/tiles/trace_viewer.html", recent_traces=recent_traces
     )
-
 
 @admin_bp.route("/export_trace/<trace_id>")
 @login_required
@@ -945,7 +879,6 @@ def export_trace(trace_id):
         download_name=filename,
     )
 
-
 # =============================================================================
 # DISPUTE LOG MANAGEMENT
 # =============================================================================
@@ -967,7 +900,6 @@ def view_dispute_logs(user_id):
         "admin/admin_dispute_logs.html", user=user, logs=logs
     )
 
-
 @admin_bp.route("/preview_letter/<int:log_id>")
 @login_required
 @roles_required("credit_admin")
@@ -984,7 +916,6 @@ def preview_letter(log_id):
         title=f"Preview Letter {log_id}",
     )
 
-
 # =============================================================================
 # ADVANCED TELEMETRY & SYSTEM DIAGNOSTICS
 # =============================================================================
@@ -994,13 +925,11 @@ def preview_letter(log_id):
 def advanced_telemetry():
     return render_template("admin/telemetry_dashboard.html")
 
-
 @admin_bp.route("/system_heartbeat")
 @login_required
 @admin_required
 def system_heartbeat():
     return render_template("admin/system_heartbeat.html")
-
 
 @admin_bp.route("/cache_health")
 @login_required
@@ -1008,13 +937,11 @@ def system_heartbeat():
 def cache_health():
     return render_template("cache_health.html")
 
-
 @admin_bp.route("/system_map")
 @login_required
 @admin_required
 def system_map():
     return render_template("admin/system_map.html")
-
 
 @admin_bp.route("/system_health")
 @login_required
