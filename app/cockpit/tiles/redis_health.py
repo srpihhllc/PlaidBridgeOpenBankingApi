@@ -2,6 +2,7 @@
 # DESCRIPTION: Cockpit tile showing Redis connection status and last successful ping timestamp.
 
 from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required
 
 from app.utils.redis_utils import REDIS_PING_SUCCESS_TS_KEY, get_redis_client
 
@@ -9,6 +10,7 @@ redis_health = Blueprint("redis_health", __name__)
 
 
 @redis_health.route("/cockpit/redis_health")
+@jwt_required()
 def redis_health_tile():
     """
     Returns JSON with:

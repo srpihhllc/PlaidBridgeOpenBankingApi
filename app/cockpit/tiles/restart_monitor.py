@@ -4,6 +4,7 @@
 # =============================================================================
 
 from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required
 
 from app.utils.redis_utils import (
     get_recent_logs,
@@ -27,6 +28,7 @@ CRASH_MARKERS = [
 
 
 @restart_monitor_bp.route("/status")
+@jwt_required()
 def restart_status():
     """
     Returns JSON with the last restart status:

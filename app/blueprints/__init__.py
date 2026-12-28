@@ -48,6 +48,22 @@ _EXPLICIT_ORDER: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
         ("lender_risk_tile_bp",),
     ),
     (
+        "app.cockpit.tiles.redis_health",
+        ("redis_health",),
+    ),
+    (
+        "app.cockpit.tiles.mysql_auth_monitor",
+        ("mysql_monitor",),
+    ),
+    (
+        "app.cockpit.tiles.api_usage_tile",
+        ("bp_api_usage",),
+    ),
+    (
+        "app.cockpit.tiles.restart_monitor",
+        ("restart_monitor_bp",),
+    ),
+    (
         "app.cockpit.tiles.evidence_bundle_tile",
         ("evidence_bundle_tile_bp",),
     ),
