@@ -82,32 +82,32 @@ def test_health_endpoint(client):
     assert any("fintech" in r for r in data["routes"])
 
 
-def test_verify_truelayer_success(client, monkeypatch):
+def test_verify_truelayer_success(client, monkeypatch, auth_header):
     monkeypatch.setattr(
         "app.services.fintech_api.verify_via_truelayer",
         lambda payload: {"verified": True},
     )
-    resp = client.post("/api/v1/fintech/verify/truelayer", json={"foo": "bar"})
+    resp = client.post("/api/v1/fintech/verify/truelayer", json={"foo": "bar"}, headers=auth_header)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "success"
 
 
-def test_verify_truelayer_error(client, monkeypatch):
+def test_verify_truelayer_error(client, monkeypatch, auth_header):
     monkeypatch.setattr(
         "app.services.fintech_api.verify_via_truelayer",
         lambda payload: {"error": "bad token"},
     )
-    resp = client.post("/api/v1/fintech/verify/truelayer", json={"foo": "bar"})
+    resp = client.post("/api/v1/fintech/verify/truelayer", json={"foo": "bar"}, headers=auth_header)
     assert resp.status_code == 400
     assert resp.get_json()["status"] == "error"
 
 
-def test_verify_tink_success(client, monkeypatch):
+def test_verify_tink_success(client, monkeypatch, auth_header):
     monkeypatch.setattr(
         "app.services.fintech_api.verify_via_tink",
         lambda payload: {"verified": True},
     )
-    resp = client.post("/api/v1/fintech/verify/tink", json={"foo": "bar"})
+    resp = client.post("/api/v1/fintech/verify/tink", json={"foo": "bar"}, headers=auth_header)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "success"
 

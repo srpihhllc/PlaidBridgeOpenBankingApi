@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 from app.models.evidence import EvidenceBundle
 
 from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required
 
 from sqlalchemy import desc
 
@@ -64,6 +65,7 @@ def get_evidence_bundle_tile(limit: int = 25) -> Dict[str, Any]:
 
 
 @evidence_bundle_tile_bp.route("/", methods=["GET"])
+@jwt_required()
 def evidence_bundle_tile() -> Any:
     """HTTP endpoint exposing EvidenceBundle seal telemetry to Cockpit."""
     return jsonify(get_evidence_bundle_tile())

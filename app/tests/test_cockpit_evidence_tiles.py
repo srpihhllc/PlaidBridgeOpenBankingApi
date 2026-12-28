@@ -9,7 +9,7 @@ from app.models.evidence import (
 )
 
 
-def test_cockpit_evidence_tiles_endpoints_and_registration(app, client):
+def test_cockpit_evidence_tiles_endpoints_and_registration(app, client, auth_headers):
     expected_bps = {
         "evidence_bundle_tile_bp",
         "claim_audit_tile_bp",
@@ -57,19 +57,19 @@ def test_cockpit_evidence_tiles_endpoints_and_registration(app, client):
         bnd.seal()
         db.session.commit()
 
-    res_bnd = client.get("/cockpit/tiles/evidence_bundles/")
+    res_bnd = client.get("/cockpit/tiles/evidence_bundles/", headers=auth_headers)
     assert res_bnd.status_code == 200
     data_bnd = res_bnd.get_json()
     assert data_bnd["sealed_in_window"] == 1
     assert data_bnd["valid_seals_in_window"] == 1
 
-    res_clm = client.get("/cockpit/tiles/claim_audit/")
+    res_clm = client.get("/cockpit/tiles/claim_audit/", headers=auth_headers)
     assert res_clm.status_code == 200
     data_clm = res_clm.get_json()
     assert data_clm["total_claims"] == 1
     assert data_clm["claims"][0]["locator"] == "$.available"
 
-    res_art = client.get("/cockpit/tiles/artifact_explorer/")
+    res_art = client.get("/cockpit/tiles/artifact_explorer/", headers=auth_headers)
     assert res_art.status_code == 200
     data_art = res_art.get_json()
     assert data_art["total_artifacts"] == 2

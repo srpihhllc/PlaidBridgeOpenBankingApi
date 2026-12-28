@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 from app.models.evidence import EvidenceClaim
 
 from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required
 
 from sqlalchemy import desc
 
@@ -60,6 +61,7 @@ def get_claim_audit_tile(limit: int = 50) -> Dict[str, Any]:
 
 
 @claim_audit_tile_bp.route("/", methods=["GET"])
+@jwt_required()
 def claim_audit_tile() -> Any:
     """HTTP endpoint exposing EvidenceClaim audit metrics to Cockpit."""
     return jsonify(get_claim_audit_tile())

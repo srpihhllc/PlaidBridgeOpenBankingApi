@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 from app.models.evidence import EvidenceArtifact
 
 from flask import Blueprint, jsonify
+from flask_jwt_extended import jwt_required
 
 from sqlalchemy import desc
 
@@ -62,6 +63,7 @@ def get_artifact_explorer_tile(limit: int = 50) -> Dict[str, Any]:
 
 
 @artifact_explorer_tile_bp.route("/", methods=["GET"])
+@jwt_required()
 def artifact_explorer_tile() -> Any:
     """HTTP endpoint exposing EvidenceArtifact integrity telemetry."""
     return jsonify(get_artifact_explorer_tile())

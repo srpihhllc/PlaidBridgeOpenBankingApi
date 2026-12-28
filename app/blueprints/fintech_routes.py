@@ -208,6 +208,7 @@ def health():
     return jsonify({"status": "ok", "routes": routes}), 200
 
 @fintech_bp.route("/verify/truelayer", methods=["POST"])
+@jwt_required()
 @csrf.exempt
 def verify_truelayer():
     """Verify account via TrueLayer provider."""
@@ -226,6 +227,7 @@ def verify_truelayer():
     )
 
 @fintech_bp.route("/verify/tink", methods=["POST"])
+@jwt_required()
 @csrf.exempt
 def verify_tink():
     """Verify account via Tink provider."""

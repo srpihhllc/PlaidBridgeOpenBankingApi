@@ -8,6 +8,7 @@ import json
 from datetime import datetime, timezone
 
 from flask import Blueprint, render_template
+from flask_jwt_extended import jwt_required
 from sqlalchemy import desc
 
 from app.models.fraud_report import FraudReport
@@ -107,6 +108,7 @@ def load_lender_events(limit=20):
 # Main Tile Route
 # -----------------------------------------------------------------------------
 @lender_risk_tile_bp.route("/", methods=["GET"])
+@jwt_required()
 def lender_risk_tile():
     """
     Cockpit tile showing:
