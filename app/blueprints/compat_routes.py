@@ -107,6 +107,7 @@ def api_generate_link_token() -> Any:
 
 
 @compat_bp.route("/api/generate_statement", methods=["GET"])
+@jwt_required()
 def api_generate_statement() -> Any:
     """
     Minimal PDF response for tests. Returns a small, syntactically valid PDF.

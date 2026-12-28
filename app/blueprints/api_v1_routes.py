@@ -416,6 +416,7 @@ def enqueue_sync() -> Tuple[Response, int]:
 
 
 @api_v1_bp.route("/sync/jobs/<path:job_id>", methods=["GET"])
+@jwt_required()
 @csrf.exempt
 def get_sync_job_status(job_id: str) -> Tuple[Response, int]:
     """Fetch status for an enqueued sync job[cite: 2]."""
