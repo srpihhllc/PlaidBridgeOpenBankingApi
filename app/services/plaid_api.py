@@ -1,16 +1,20 @@
 # =============================================================================
 # FILE: app/services/plaid_api.py
-# DESCRIPTION: Cockpit‑grade Plaid API integration service.
-#                Provides link token generation, credential verification,
-#                transaction retrieval, and token exchange with robust error handling.
+# DESCRIPTION: Cockpit-grade Plaid API integration service.
+#              Provides lazy client initialization, link token generation,
+#              credential verification, transaction retrieval, and token
+#              exchange with standardized error handling.
 # =============================================================================
+
+from __future__ import annotations
 
 import json
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Tuple, Union, cast
+from typing import Any, Dict, Optional, Tuple, Union, cast
 
 import plaid
+from flask import current_app, has_app_context
 from plaid.api import plaid_api
 from plaid.exceptions import ApiException
 from plaid.model.country_code import CountryCode
@@ -24,41 +28,76 @@ from plaid.model.link_token_create_request_user import (
 from plaid.model.products import Products
 from plaid.model.transactions_get_request import TransactionsGetRequest
 
-# -----------------------------------------------------------------------------
-# Environment & Client Initialization
-# -----------------------------------------------------------------------------
-_IS_TESTING = os.getenv("TESTING", "").lower() in ("1", "true", "yes") or os.getenv("FLASK_ENV", "").lower() == "testing" or os.getenv("FLASK_CONFIG", "").lower() == "testing"
-PLAID_CLIENT_ID = os.getenv("PLAID_CLIENT_ID") or ("test_plaid_client_id" if _IS_TESTING else None)
-PLAID_SECRET = os.getenv("PLAID_SECRET") or ("test_plaid_secret" if _IS_TESTING else None)
-PLAID_ENV = os.getenv("PLAID_ENV", "sandbox").lower()
-
-if not PLAID_CLIENT_ID or not PLAID_SECRET:
-    raise RuntimeError(
-        "❌ Missing Plaid API credentials. Check environment variables."
-    )
-
 # Map environment string to Plaid SDK host
 HOST_MAP = {
     "sandbox": plaid.Environment.Sandbox,
+    "development": plaid.Environment.Sandbox,
     "production": plaid.Environment.Production,
 }
-plaid_host = HOST_MAP.get(PLAID_ENV, plaid.Environment.Sandbox)
 
-configuration = plaid.Configuration(
-    host=plaid_host,
-    api_key={
-        "clientId": PLAID_CLIENT_ID,
-        "secret": PLAID_SECRET,
-    },
-)
+# Kept at module scope so unit tests can monkeypatch `plaid_api.plaid_client`
+plaid_client: Optional[plaid_api.PlaidApi] = None
+_cached_plaid_client: Optional[plaid_api.PlaidApi] = None
 
-api_client = plaid.ApiClient(configuration)
-plaid_client = plaid_api.PlaidApi(api_client)
+
+def _is_testing_env() -> bool:
+    if has_app_context() and current_app.config.get("TESTING"):
+        return True
+    return (
+        os.getenv("TESTING", "").lower() in {"1", "true", "yes"}
+        or os.getenv("FLASK_ENV", "").lower() == "testing"
+        or os.getenv("FLASK_CONFIG", "").lower() == "testing"
+    )
+
+
+def _resolve_plaid_credentials() -> Tuple[Optional[str], Optional[str], str]:
+    testing = _is_testing_env()
+    cfg = current_app.config if has_app_context() else {}
+
+    client_id = (
+        os.getenv("PLAID_CLIENT_ID")
+        or cfg.get("PLAID_CLIENT_ID")
+        or ("test_plaid_client_id" if testing else None)
+    )
+    secret = (
+        os.getenv("PLAID_SECRET")
+        or cfg.get("PLAID_SECRET")
+        or ("test_plaid_secret" if testing else None)
+    )
+    env_name = str(
+        os.getenv("PLAID_ENV") or cfg.get("PLAID_ENV") or "sandbox"
+    ).lower()
+
+    return client_id, secret, env_name
 
 
 def get_plaid_client() -> plaid_api.PlaidApi:
-    """Returns the configured Plaid API client instance."""
-    return plaid_client
+    """Lazily builds and returns the configured Plaid API client instance."""
+    global _cached_plaid_client
+
+    if plaid_client is not None:
+        return plaid_client
+
+    if _cached_plaid_client is not None:
+        return _cached_plaid_client
+
+    client_id, secret, env_name = _resolve_plaid_credentials()
+    if not client_id or not secret:
+        raise RuntimeError(
+            "Missing Plaid API credentials. Check PLAID_CLIENT_ID and PLAID_SECRET."
+        )
+
+    plaid_host = HOST_MAP.get(env_name, plaid.Environment.Sandbox)
+    configuration = plaid.Configuration(
+        host=plaid_host,
+        api_key={
+            "clientId": client_id,
+            "secret": secret,
+        },
+    )
+    api_client = plaid.ApiClient(configuration)
+    _cached_plaid_client = plaid_api.PlaidApi(api_client)
+    return _cached_plaid_client
 
 
 # -----------------------------------------------------------------------------
@@ -85,6 +124,7 @@ def generate_link_token(
     Returns a dictionary payload or error tuple for route serialization.
     """
     try:
+        client = get_plaid_client()
         req = LinkTokenCreateRequest(
             client_name="PlaidBridge Open Banking API",
             language="en",
@@ -92,7 +132,7 @@ def generate_link_token(
             products=[Products("auth"), Products("transactions")],
             user=LinkTokenCreateRequestUser(client_user_id=str(user_id)),
         )
-        response = plaid_client.link_token_create(req)
+        response = client.link_token_create(req)
         return {"link_token": response["link_token"]}
     except ApiException as e:
         return {"error": _parse_api_error(e)}, 500
@@ -115,6 +155,7 @@ def verify_via_plaid(
     Returns transaction dict on success or standardized error tuple on failure.
     """
     try:
+        client = get_plaid_client()
         start_date = (datetime.now(timezone.utc) - timedelta(days=30)).date()
         end_date = datetime.now(timezone.utc).date()
 
@@ -123,7 +164,7 @@ def verify_via_plaid(
             start_date=start_date,
             end_date=end_date,
         )
-        response = plaid_client.transactions_get(req)
+        response = client.transactions_get(req)
         return cast(Dict[str, Any], response.to_dict())
     except ApiException as e:
         return {"error": _parse_api_error(e)}, 500
@@ -153,12 +194,13 @@ def get_transactions(
         end_date = now.strftime("%Y-%m-%d")
 
     try:
+        client = get_plaid_client()
         req = TransactionsGetRequest(
             access_token=access_token,
             start_date=datetime.strptime(start_date, "%Y-%m-%d").date(),
             end_date=datetime.strptime(end_date, "%Y-%m-%d").date(),
         )
-        response = plaid_client.transactions_get(req)
+        response = client.transactions_get(req)
 
         transactions = [txn.to_dict() for txn in response.transactions]
         return {"transactions": transactions}
@@ -180,8 +222,9 @@ def exchange_public_token(
         return {"error": "Missing public token"}, 400
 
     try:
+        client = get_plaid_client()
         req = ItemPublicTokenExchangeRequest(public_token=public_token)
-        response = plaid_client.item_public_token_exchange(req)
+        response = client.item_public_token_exchange(req)
         if hasattr(response, "to_dict"):
             return cast(Dict[str, Any], response.to_dict())
         return dict(response)

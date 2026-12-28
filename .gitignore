@@ -128,3 +128,4 @@ storage/disputes/
 storage/disputes/
 .env.development
 local_dev.db
+reports/
