@@ -23,7 +23,7 @@ class BaseOAuthTest:
 
     @pytest.fixture
     def app(self):
-        app = create_app()
+        app = create_app("testing")
         app.config.update(
             {
                 "TESTING": True,

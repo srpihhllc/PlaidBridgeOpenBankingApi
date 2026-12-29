@@ -1620,6 +1620,13 @@
     "endpoint": "oauth.callback_microsoft"
   },
   {
+    "rule": "/cockpit/api-usage/",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "api_usage_tile.render_api_usage"
+  },
+  {
     "rule": "/cockpit/bad_method_probe",
     "methods": [
       "GET"
@@ -1632,6 +1639,27 @@
       "GET"
     ],
     "endpoint": "drilldown.drilldown_view"
+  },
+  {
+    "rule": "/cockpit/mysql-auth-health",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "mysql_monitor.mysql_auth_health"
+  },
+  {
+    "rule": "/cockpit/redis_health",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "redis_health.redis_health_tile"
+  },
+  {
+    "rule": "/cockpit/restart-monitor/status",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "restart_monitor.restart_status"
   },
   {
     "rule": "/cockpit/telemetry",
