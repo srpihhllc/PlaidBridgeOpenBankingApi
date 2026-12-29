@@ -9,7 +9,7 @@ from collections import defaultdict
 
 import pytest
 
-EXPECTED_TOTAL_URL_RULES = 330
+EXPECTED_TOTAL_URL_RULES = 334
 
 
 EXPECTED_BLUEPRINT_RULE_COUNTS = {
@@ -35,6 +35,10 @@ EXPECTED_BLUEPRINT_RULE_COUNTS = {
     "grants": 2,
     "introspection": 3,
     "lender": 3,
+    "api_usage_tile": 1,
+    "mysql_monitor": 1,
+    "redis_health": 1,
+    "restart_monitor": 1,
     "lender_risk_tile_bp": 4,
     "letters": 2,
     "liquidity_bp": 1,
