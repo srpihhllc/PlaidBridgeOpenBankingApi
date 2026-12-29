@@ -54,6 +54,8 @@ jobs:
       SECRET_KEY: ${{ secrets.CI_SECRET_KEY || 'ci-test-secret-key-0123456789abcdef' }}
       JWT_SECRET_KEY: ${{ secrets.CI_JWT_SECRET_KEY || 'ci-jwt-secret-key-0123456789abcdef' }}
       PII_ENCRYPTION_KEY: ${{ secrets.CI_PII_ENCRYPTION_KEY || 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+      GEMINI_MODEL_ID: ${{ vars.GEMINI_MODEL_ID || 'gemini-4-hydrogen' }}
 
     steps:
       - name: Checkout

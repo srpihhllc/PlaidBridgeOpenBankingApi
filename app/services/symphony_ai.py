@@ -34,7 +34,7 @@ predatory patterns, and enforce state-driven account security protocols.
 
 class SymphonyAI:
     def __init__(self, cortex: OperatorCortex | None = None) -> None:
-        self.model_id = "gemini-2.0-flash"
+        self.model_id = os.getenv("GEMINI_MODEL_ID", "gemini-4-hydrogen")
         self.client = self._build_genai_client()
         self.cortex = cortex or OperatorCortex()
         self.simulator = BankSimulator()

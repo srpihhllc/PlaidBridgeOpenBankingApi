@@ -46,6 +46,8 @@ jobs:
       PLAID_SECRET: ${{ secrets.CI_PLAID_SECRET || 'test_plaid_secret' }}
       POLSIA_WEBHOOK_SECRET: ${{ secrets.CI_POLSIA_WEBHOOK_SECRET || 'ci-polsia-webhook-secret' }}
       PII_ENCRYPTION_KEY: ${{ secrets.CI_PII_ENCRYPTION_KEY || 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+      GEMINI_MODEL_ID: ${{ vars.GEMINI_MODEL_ID || 'gemini-4-hydrogen' }}
 
     steps:
       - uses: actions/checkout@v4
