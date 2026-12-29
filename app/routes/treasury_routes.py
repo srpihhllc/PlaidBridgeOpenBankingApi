@@ -1,3 +1,4 @@
+from app.decorators.jwt import admin_required
 import logging
 from functools import wraps
 
@@ -41,6 +42,7 @@ def _require_card_operator_or_auth(fn):
 
 
 @treasury_bp.route("/cards/<card_id>/suspend", methods=["POST"])
+@admin_required
 @_require_card_operator_or_auth
 def suspend_card_route(card_id: str):
     """Suspend a Treasury Prime card."""
@@ -71,6 +73,7 @@ def suspend_card_route(card_id: str):
 
 
 @treasury_bp.route("/cards/<card_id>/unfreeze", methods=["POST"])
+@admin_required
 @_require_card_operator_or_auth
 def unfreeze_card_route(card_id: str):
     """Unfreeze a Treasury Prime card."""

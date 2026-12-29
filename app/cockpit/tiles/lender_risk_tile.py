@@ -153,6 +153,7 @@ def lender_risk_tile():
 # Heatmap Visualization Route
 # -----------------------------------------------------------------------------
 @lender_risk_tile_bp.route("/heatmap", methods=["GET"])
+@jwt_required()
 def lender_risk_heatmap():
     """
     Render a heatmap visualization of lender risk over time.
@@ -194,6 +195,7 @@ def lender_risk_heatmap():
 # Drill-Down: Events for a Specific Day
 # -----------------------------------------------------------------------------
 @lender_risk_tile_bp.route("/day/<date_str>", methods=["GET"])
+@jwt_required()
 def lender_risk_day_detail(date_str):
     """
     Drill-down page showing all lender-risk activity for a specific day.
@@ -254,6 +256,7 @@ def lender_risk_day_detail(date_str):
 # Unified Lender Risk Overview Page
 # -----------------------------------------------------------------------------
 @lender_risk_tile_bp.route("/overview", methods=["GET"])
+@jwt_required()
 def lender_risk_overview():
     """
     Unified operator overview combining:

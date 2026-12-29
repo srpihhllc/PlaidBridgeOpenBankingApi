@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.decorators.jwt import admin_required, subscriber_required
 
 import logging
 from decimal import Decimal, InvalidOperation
@@ -83,6 +84,7 @@ def _serialize_instruction(inst) -> dict:
 
 
 @banking_bp.post("/api/v1/banking/transfer")
+@subscriber_required
 @_require_banking_auth
 def transfer():
 
@@ -106,6 +108,7 @@ def transfer():
 
 
 @banking_bp.post("/api/v1/banking/ach/transfers")
+@subscriber_required
 @_require_banking_auth
 def create_ach_transfer():
 
@@ -133,6 +136,7 @@ def create_ach_transfer():
 
 
 @banking_bp.post("/api/v1/banking/ach/batches")
+@admin_required
 @_require_banking_auth
 def build_ach_batch():
 
@@ -163,6 +167,7 @@ def build_ach_batch():
 
 
 @banking_bp.post("/api/v1/banking/fednow/transfers")
+@subscriber_required
 @_require_banking_auth
 def create_fednow_transfer():
 
@@ -208,6 +213,7 @@ def fednow_health():
 
 
 @banking_bp.post("/api/v1/banking/rtp/transfers")
+@subscriber_required
 @_require_banking_auth
 def create_rtp_transfer():
 
@@ -256,6 +262,7 @@ def rtp_health():
 
 
 @banking_bp.get("/api/v1/banking/wallets/<int:wallet_id>/balance")
+@subscriber_required
 @_require_banking_auth
 def get_wallet_balance(wallet_id: int):
 
@@ -280,6 +287,7 @@ def get_wallet_balance(wallet_id: int):
 
 
 @banking_bp.post("/api/v1/banking/wallets/<int:wallet_id>/deposit")
+@subscriber_required
 @_require_banking_auth
 def deposit_wallet(wallet_id: int):
 
@@ -319,6 +327,7 @@ def deposit_wallet(wallet_id: int):
 
 
 @banking_bp.post("/api/v1/banking/wallets/<int:wallet_id>/withdraw")
+@subscriber_required
 @_require_banking_auth
 def withdraw_wallet(wallet_id: int):
 
@@ -358,6 +367,7 @@ def withdraw_wallet(wallet_id: int):
 
 
 @banking_bp.post("/api/v1/banking/wallets/transfer")
+@subscriber_required
 @_require_banking_auth
 def transfer_wallets():
 
@@ -397,6 +407,7 @@ def transfer_wallets():
 
 
 @banking_bp.post("/api/v1/banking/wallets/<int:wallet_id>/freeze")
+@admin_required
 @_require_banking_auth
 def freeze_wallet(wallet_id: int):
 
@@ -417,6 +428,7 @@ def freeze_wallet(wallet_id: int):
 
 
 @banking_bp.post("/api/v1/banking/wallets/<int:wallet_id>/unfreeze")
+@admin_required
 @_require_banking_auth
 def unfreeze_wallet(wallet_id: int):
 
@@ -444,6 +456,7 @@ def unfreeze_wallet(wallet_id: int):
 
 
 @banking_bp.get("/api/v1/banking/reconcile")
+@admin_required
 @_require_banking_auth
 def reconcile_ledger():
 
@@ -479,6 +492,7 @@ from app.services.statement_service import (
 
 
 @banking_bp.post("/api/v1/banking/reconcile/discrepancies")
+@admin_required
 @_require_banking_auth
 def normalize_statement_discrepancies():
 
@@ -497,6 +511,7 @@ def normalize_statement_discrepancies():
 
 
 @banking_bp.post("/api/v1/banking/audit-processor")
+@admin_required
 @_require_banking_auth
 def audit_payment_processor():
 
@@ -512,6 +527,7 @@ def audit_payment_processor():
 
 
 @banking_bp.get("/api/v1/banking/statements/<int:user_id>/latest")
+@subscriber_required
 @_require_banking_auth
 def latest_statement_json(user_id: int):
 
@@ -525,6 +541,7 @@ def latest_statement_json(user_id: int):
 
 
 @banking_bp.get("/api/v1/banking/statements/<int:user_id>/latest.pdf")
+@subscriber_required
 @_require_banking_auth
 def latest_statement_pdf(user_id: int):
 
@@ -534,6 +551,7 @@ def latest_statement_pdf(user_id: int):
 
 
 @banking_bp.post("/api/v1/banking/statements/parse")
+@subscriber_required
 @_require_banking_auth
 def parse_uploaded_statement_pdf():
 
