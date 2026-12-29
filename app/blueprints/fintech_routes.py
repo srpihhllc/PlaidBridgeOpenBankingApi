@@ -591,6 +591,7 @@ def _resolve_sandbox_identity() -> str | None:
         return None
 
 @fintech_bp.route("/sandbox/account_snapshot", methods=["GET"])
+@jwt_required()
 @_rate_limit("60/hour")
 def sandbox_account_snapshot():
     lender_user_id = _resolve_sandbox_identity()
@@ -622,6 +623,7 @@ def sandbox_account_snapshot():
     return resp, 200
 
 @fintech_bp.route("/sandbox/statement/pdf", methods=["GET"])
+@jwt_required()
 @_rate_limit("20/hour")
 def sandbox_statement_pdf():
     lender_user_id = _resolve_sandbox_identity()
@@ -674,6 +676,7 @@ TRANSACTION_CREATE_SCHEMA = {
 # control behavior deterministically for TESTING vs production.
 
 @fintech_bp.route("/transactions", methods=["POST"])
+@jwt_required()
 
 @csrf.exempt
 
