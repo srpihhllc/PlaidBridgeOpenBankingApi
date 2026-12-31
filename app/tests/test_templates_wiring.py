@@ -63,7 +63,7 @@ def _dynamic_calls():
 def _actual_templates():
     """All templates that exist on disk."""
     for tpl in TEMPLATES_DIR.rglob("*.html"):
-        yield str(tpl.relative_to(TEMPLATES_DIR))
+        yield tpl.relative_to(TEMPLATES_DIR).as_posix()
 
 
 @pytest.fixture(scope="session")

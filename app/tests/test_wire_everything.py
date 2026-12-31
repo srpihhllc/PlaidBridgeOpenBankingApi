@@ -112,7 +112,7 @@ def _actual_templates():
         return
 
     for template_path in TEMPLATES_DIR.rglob("*.html"):
-        yield str(template_path.relative_to(TEMPLATES_DIR))
+        yield template_path.relative_to(TEMPLATES_DIR).as_posix()
 
 
 @pytest.fixture(scope="session")
